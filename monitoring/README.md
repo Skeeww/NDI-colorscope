@@ -2,6 +2,8 @@
 
 Outil de surveillance pour anticiper et intervenir sur d'éventuelles défaillances lors de directs.
 
+![Screenshot](./screenshot.png)
+
 ## Compilation
 
 ```bash

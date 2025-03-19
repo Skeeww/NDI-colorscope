@@ -2,13 +2,17 @@ package main
 
 import (
 	"fmt"
+	"image/color"
 	"log"
+	"math"
+	"time"
 
+	"enssat.tv/monitoring/utils"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
-
-var op *ebiten.DrawImageOptions = &ebiten.DrawImageOptions{}
 
 type Button struct {
 	DrawOptions *ebiten.DrawImageOptions
@@ -16,12 +20,15 @@ type Button struct {
 }
 
 type Game struct {
-	// Assets
-	cursorAsset *Asset
+	// ASSETS
+	cursorAsset *utils.Asset
 	buttonAsset *ebiten.Image
 
 	// UI
 	quitButton *Button
+
+	// FONTS
+	Font *text.GoTextFaceSource
 }
 
 func (g *Game) Update() error {
@@ -29,12 +36,38 @@ func (g *Game) Update() error {
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
-	ebitenutil.DebugPrint(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())))
+	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
 
-	// UI Button
-	op.GeoM.Reset()
-	op.GeoM.Translate(float64(screen.Bounds().Dx()-32), 0)
-	screen.DrawImage(g.quitButton.Image, op)
+	// UI Clock
+	radius := 512.0
+	alpha := (math.Pi * 2.0) / 60.0
+	offset := -math.Pi / 2
+	currentTime := time.Now()
+	for i := 1; i < 60; i++ {
+		x := float64(screen.Bounds().Dx()/2) + math.Cos(alpha*float64(i)+offset)*float64(radius)
+		y := float64(screen.Bounds().Dy()/2) + math.Sin(alpha*float64(i)+offset)*float64(radius)
+		if currentTime.Second() > i {
+			vector.DrawFilledCircle(screen, float32(x), float32(y), 10, color.White, true)
+		}
+	}
+	textFace := &text.GoTextFace{
+		Source: g.Font,
+		Size:   120,
+	}
+	textW, textH := text.Measure(fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), textFace, 0.0)
+	clockX := float64(screen.Bounds().Dx()/2) - (textW / 2)
+	clockY := float64(screen.Bounds().Dy()/2) - (textH / 2)
+	op := ebiten.DrawImageOptions{}
+	op.GeoM.Translate(clockX, clockY)
+	if currentTime.Second()%2 == 0 {
+		text.Draw(screen, fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), textFace, &text.DrawOptions{
+			DrawImageOptions: op,
+		})
+	} else {
+		text.Draw(screen, fmt.Sprintf("%d %02d", currentTime.Hour(), currentTime.Minute()), textFace, &text.DrawOptions{
+			DrawImageOptions: op,
+		})
+	}
 
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
@@ -43,14 +76,14 @@ func (g *Game) Draw(screen *ebiten.Image) {
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
-	return 320, 240
+	return 1920, 1080
 }
 
 func main() {
 	game := &Game{}
 
 	// Load cursorAsset
-	cursorAsset, err := NewAssetFromPath("./assets/cursor-idle.png")
+	cursorAsset, err := utils.NewAssetFromPath("./assets/cursor-idle.png")
 	if err != nil {
 		ebiten.SetCursorMode(ebiten.CursorModeVisible)
 		fmt.Println("WARN: Cursor asset could not be loaded,", err)
@@ -60,7 +93,7 @@ func main() {
 	}
 
 	// Load buttonAsset
-	buttonAsset, err := LoadImageAsset("./assets/button-idle.png")
+	buttonAsset, err := utils.LoadImageAsset("./assets/button-idle.png")
 	if err != nil {
 		fmt.Println("WARN: Cursor asset could not be loaded,", err)
 	} else {
@@ -73,9 +106,18 @@ func main() {
 		Image:       game.buttonAsset,
 	}
 
+	// Load fonts
+	font, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-ExtraBold.ttf")
+	if err != nil {
+		fmt.Println("WARN: Font could not be loaded,", err)
+	} else {
+		game.Font = font
+	}
+
 	ebiten.SetWindowSize(640, 480)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(false)
+	ebiten.SetFullscreen(true)
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}
