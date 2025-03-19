@@ -24,6 +24,9 @@ type Game struct {
 	cursorAsset *utils.Asset
 	buttonAsset *ebiten.Image
 
+	// WINDOWS
+	winClock *ebiten.Image
+
 	// UI
 	quitButton *Button
 
@@ -39,35 +42,36 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
 
 	// UI Clock
-	radius := 512.0
+	radius := 195.0
 	alpha := (math.Pi * 2.0) / 60.0
 	offset := -math.Pi / 2
 	currentTime := time.Now()
 	for i := 1; i < 60; i++ {
-		x := float64(screen.Bounds().Dx()/2) + math.Cos(alpha*float64(i)+offset)*float64(radius)
-		y := float64(screen.Bounds().Dy()/2) + math.Sin(alpha*float64(i)+offset)*float64(radius)
+		x := float64(g.winClock.Bounds().Dx()/2) + math.Cos(alpha*float64(i)+offset)*float64(radius)
+		y := float64(g.winClock.Bounds().Dy()/2) + math.Sin(alpha*float64(i)+offset)*float64(radius)
 		if currentTime.Second() > i {
-			vector.DrawFilledCircle(screen, float32(x), float32(y), 10, color.White, true)
+			vector.DrawFilledCircle(g.winClock, float32(x), float32(y), 5, color.White, true)
 		}
 	}
 	textFace := &text.GoTextFace{
 		Source: g.Font,
-		Size:   120,
+		Size:   60,
 	}
 	textW, textH := text.Measure(fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), textFace, 0.0)
-	clockX := float64(screen.Bounds().Dx()/2) - (textW / 2)
-	clockY := float64(screen.Bounds().Dy()/2) - (textH / 2)
+	clockX := float64(g.winClock.Bounds().Dx()/2) - (textW / 2)
+	clockY := float64(g.winClock.Bounds().Dy()/2) - (textH / 2)
 	op := ebiten.DrawImageOptions{}
 	op.GeoM.Translate(clockX, clockY)
 	if currentTime.Second()%2 == 0 {
-		text.Draw(screen, fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), textFace, &text.DrawOptions{
+		text.Draw(g.winClock, fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), textFace, &text.DrawOptions{
 			DrawImageOptions: op,
 		})
 	} else {
-		text.Draw(screen, fmt.Sprintf("%d %02d", currentTime.Hour(), currentTime.Minute()), textFace, &text.DrawOptions{
+		text.Draw(g.winClock, fmt.Sprintf("%d %02d", currentTime.Hour(), currentTime.Minute()), textFace, &text.DrawOptions{
 			DrawImageOptions: op,
 		})
 	}
+	screen.DrawImage(g.winClock, nil)
 
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
@@ -114,7 +118,10 @@ func main() {
 		game.Font = font
 	}
 
-	ebiten.SetWindowSize(640, 480)
+	// Create windows
+	game.winClock = ebiten.NewImage(400, 400)
+
+	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(false)
 	ebiten.SetFullscreen(true)
