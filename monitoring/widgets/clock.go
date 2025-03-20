@@ -14,8 +14,7 @@ import (
 
 type ClockWidget struct {
 	Widget
-	offScreen *ebiten.Image
-	hourFont  *text.GoTextFace
+	hourFont *text.GoTextFace
 }
 
 func NewClockWidget() (*ClockWidget, error) {
@@ -24,15 +23,14 @@ func NewClockWidget() (*ClockWidget, error) {
 		return nil, err
 	}
 
-	widget := Widget{
-		Name:   "Clock",
-		Height: 400,
-		Width:  400,
-	}
-
 	return &ClockWidget{
-		Widget:    widget,
-		offScreen: ebiten.NewImage(widget.Width, widget.Height),
+		Widget: Widget{
+			Name:      "Clock",
+			Height:    400,
+			Width:     400,
+			OffScreen: ebiten.NewImage(400, 400),
+			Font:      font,
+		},
 		hourFont: &text.GoTextFace{
 			Source: font,
 			Size:   60,
@@ -40,42 +38,42 @@ func NewClockWidget() (*ClockWidget, error) {
 	}, nil
 }
 
-func (clock *ClockWidget) Render(screen *ebiten.Image) {
-	clock.RenderAt(screen, 0.0, 0.0)
+func (w *ClockWidget) Render(screen *ebiten.Image) {
+	w.RenderAt(screen, 0.0, 0.0)
 }
 
-func (clock *ClockWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
-	clock.offScreen.Clear()
+func (w *ClockWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
+	w.Widget.RenderAt(screen, x, y)
 
-	x = utils.Clamp(x-float64(clock.Width)/2, 0, float64(screen.Bounds().Dx()))
-	y = utils.Clamp(y-float64(clock.Height)/2, 0, float64(screen.Bounds().Dy()))
+	x = utils.Clamp(x-float64(w.Width)/2, 0, float64(screen.Bounds().Dx()))
+	y = utils.Clamp(y-float64(w.Height)/2, 0, float64(screen.Bounds().Dy()))
 
 	radius := 195.0
 	alpha := (math.Pi * 2.0) / 60.0
 	offset := -math.Pi / 2
 	currentTime := time.Now()
 	for i := 1; i < 60; i++ {
-		x := float64(clock.offScreen.Bounds().Dx()/2) + math.Cos(alpha*float64(i)+offset)*float64(radius)
-		y := float64(clock.offScreen.Bounds().Dy()/2) + math.Sin(alpha*float64(i)+offset)*float64(radius)
+		x := float64(w.OffScreen.Bounds().Dx()/2) + math.Cos(alpha*float64(i)+offset)*float64(radius)
+		y := float64(w.OffScreen.Bounds().Dy()/2) + math.Sin(alpha*float64(i)+offset)*float64(radius)
 		if currentTime.Second() > i {
-			vector.DrawFilledCircle(clock.offScreen, float32(x), float32(y), 5, color.White, true)
+			vector.DrawFilledCircle(w.OffScreen, float32(x), float32(y), 5, color.White, true)
 		}
 	}
-	textW, textH := text.Measure(fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), clock.hourFont, 0.0)
-	clockX := float64(clock.offScreen.Bounds().Dx()/2) - (textW / 2)
-	clockY := float64(clock.offScreen.Bounds().Dy()/2) - (textH / 2)
-	op := ebiten.DrawImageOptions{}
+	textW, textH := text.Measure(fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), w.hourFont, 0.0)
+	clockX := float64(w.OffScreen.Bounds().Dx()/2) - (textW / 2)
+	clockY := float64(w.OffScreen.Bounds().Dy()/2) - (textH / 2)
+	op := &ebiten.DrawImageOptions{}
 	op.GeoM.Translate(clockX, clockY)
 	if currentTime.Second()%2 == 0 {
-		text.Draw(clock.offScreen, fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), clock.hourFont, &text.DrawOptions{
-			DrawImageOptions: op,
+		text.Draw(w.OffScreen, fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), w.hourFont, &text.DrawOptions{
+			DrawImageOptions: *op,
 		})
 	} else {
-		text.Draw(clock.offScreen, fmt.Sprintf("%d %02d", currentTime.Hour(), currentTime.Minute()), clock.hourFont, &text.DrawOptions{
-			DrawImageOptions: op,
+		text.Draw(w.OffScreen, fmt.Sprintf("%d %02d", currentTime.Hour(), currentTime.Minute()), w.hourFont, &text.DrawOptions{
+			DrawImageOptions: *op,
 		})
 	}
 	op.GeoM.Reset()
 	op.GeoM.Translate(x, y)
-	screen.DrawImage(clock.offScreen, &op)
+	screen.DrawImage(w.OffScreen, op)
 }

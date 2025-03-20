@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"sync"
 
 	"enssat.tv/monitoring/utils"
 	"enssat.tv/monitoring/widgets"
@@ -21,10 +22,15 @@ type Game struct {
 	buttonAsset *ebiten.Image
 
 	// WIDGETS
-	clock widgets.Widgeter
+	clock  widgets.Widgeter
+	status widgets.Widgeter
 
 	// UI
 	quitButton *Button
+
+	// DATA
+	obsWebsocketStatus bool
+	muObsWebSocket     *sync.Mutex
 }
 
 func (g *Game) Update() error {
@@ -36,6 +42,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 	// Widgets
 	g.clock.Render(screen)
+	g.status.RenderAt(screen, 600, 0)
 
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
@@ -48,7 +55,10 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeigh
 }
 
 func main() {
-	game := &Game{}
+	game := &Game{
+		obsWebsocketStatus: false,
+		muObsWebSocket:     &sync.Mutex{},
+	}
 
 	// Load cursorAsset
 	cursorAsset, err := utils.NewAssetFromPath("./assets/cursor-idle.png")
@@ -79,6 +89,12 @@ func main() {
 		log.Fatal(err)
 	}
 	game.clock = clock
+
+	status, err := widgets.NewStatusWidget()
+	if err != nil {
+		log.Fatal(err)
+	}
+	game.status = status
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
