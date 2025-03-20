@@ -1,7 +1,10 @@
 package widgets
 
 import (
+	"image/color"
+
 	"enssat.tv/monitoring/services"
+	"enssat.tv/monitoring/ui"
 	"enssat.tv/monitoring/utils"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -9,45 +12,32 @@ import (
 
 type StatusWidget struct {
 	Widget
-	textFont     *text.GoTextFace
-	onlineAsset  *utils.Asset
-	offlineAsset *utils.Asset
-	obsService   *services.ObsService
+	fontRegular *text.GoTextFaceSource
+	fontBold    *text.GoTextFaceSource
+	services    []services.Servicer
 }
 
-func NewStatusWidget(service *services.ObsService) (*StatusWidget, error) {
-	font, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-ExtraBold.ttf")
+func NewStatusWidget(services []services.Servicer) (*StatusWidget, error) {
+	fontRegular, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-Regular.ttf")
 	if err != nil {
 		return nil, err
 	}
-
-	online, err := utils.NewAssetFromPath("./assets/status-online.png")
+	fontBold, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-ExtraBold.ttf")
 	if err != nil {
 		return nil, err
 	}
-	online.SetScale(32, 32)
-
-	offline, err := utils.NewAssetFromPath("./assets/status-offline.png")
-	if err != nil {
-		return nil, err
-	}
-	offline.SetScale(32, 32)
 
 	return &StatusWidget{
 		Widget: Widget{
 			Name:      "Status",
-			Height:    200,
-			Width:     400,
-			OffScreen: ebiten.NewImage(200, 400),
-			Font:      font,
+			Height:    250,
+			Width:     200,
+			OffScreen: ebiten.NewImage(200, 250),
+			Font:      fontRegular,
 		},
-		textFont: &text.GoTextFace{
-			Source: font,
-			Size:   24,
-		},
-		onlineAsset:  online,
-		offlineAsset: offline,
-		obsService:   service,
+		fontRegular: fontRegular,
+		fontBold:    fontBold,
+		services:    services,
 	}, nil
 }
 
@@ -56,17 +46,34 @@ func (w *StatusWidget) Render(screen *ebiten.Image) {
 }
 
 func (w *StatusWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
-	w.Widget.RenderAt(screen, x, y)
+	w.OffScreen.Clear()
 
 	x = utils.Clamp(x-float64(w.Width)/2, 0, float64(screen.Bounds().Dx()))
 	y = utils.Clamp(y-float64(w.Height)/2, 0, float64(screen.Bounds().Dy()))
 
-	if w.obsService.IsOnline {
-		w.onlineAsset.SetPosition(16, 16)
-		w.onlineAsset.Draw(w.OffScreen)
-	} else {
-		w.offlineAsset.SetPosition(16, 16)
-		w.offlineAsset.Draw(w.OffScreen)
+	font := &text.GoTextFace{
+		Source: w.fontRegular,
+		Size:   32,
+	}
+
+	for i, service := range w.services {
+		style := &ui.TextStyle{
+			ForegroundColor:   color.White,
+			BackgroundColor:   color.RGBA{A: 255},
+			PaddingHorizontal: 32,
+			PaddingVertical:   8,
+		}
+
+		switch service.GetStatus() {
+		case services.StatusWorking:
+			style.BackgroundColor = color.RGBA{G: 255}
+		case services.StatusDegraded:
+			style.BackgroundColor = color.RGBA{R: 255, G: 165}
+		case services.StatusFailed:
+			style.BackgroundColor = color.RGBA{R: 255}
+		}
+
+		ui.DrawText(w.OffScreen, service.GetName(), 0, float32(i)*50, font, style)
 	}
 
 	op := &ebiten.DrawImageOptions{}

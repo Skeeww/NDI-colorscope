@@ -59,18 +59,25 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	status, err := widgets.NewStatusWidget(services.NewObsService("127.0.0.1:4455"))
+
+	srvs := []services.Servicer{
+		services.NewObsService(nil),
+		services.NewInternetService("google.fr"),
+		services.NewBandwidthService(nil),
+		services.NewResolutionService(nil),
+		services.NewFramerateService(nil),
+	}
+	status, err := widgets.NewStatusWidget(srvs)
 	if err != nil {
 		log.Fatal(err)
 	}
-	services.NewInternetService("google.fr")
 
 	game.clock = clock
 	game.status = status
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
-	ebiten.SetVsyncEnabled(false)
+	ebiten.SetVsyncEnabled(true)
 	ebiten.SetFullscreen(false)
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)

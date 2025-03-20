@@ -34,6 +34,19 @@ func NewInternetService(endpoint string) *InternetService {
 	return service
 }
 
+func (s *InternetService) GetName() string {
+	return "NET"
+}
+
+func (s *InternetService) GetStatus() uint {
+	if s.IsOnline && s.Ping <= 20 {
+		return StatusWorking
+	} else if s.IsOnline {
+		return StatusDegraded
+	}
+	return StatusFailed
+}
+
 func (s *InternetService) Reset() {
 	s.MuPing.Lock()
 	s.Ping = 0.0

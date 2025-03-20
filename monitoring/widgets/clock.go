@@ -43,7 +43,7 @@ func (w *ClockWidget) Render(screen *ebiten.Image) {
 }
 
 func (w *ClockWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
-	w.Widget.RenderAt(screen, x, y)
+	w.OffScreen.Clear()
 
 	x = utils.Clamp(x-float64(w.Width)/2, 0, float64(screen.Bounds().Dx()))
 	y = utils.Clamp(y-float64(w.Height)/2, 0, float64(screen.Bounds().Dy()))
