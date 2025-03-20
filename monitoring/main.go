@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 	"log"
-	"sync"
 
+	"enssat.tv/monitoring/services"
 	"enssat.tv/monitoring/utils"
 	"enssat.tv/monitoring/widgets"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -25,12 +25,8 @@ type Game struct {
 	clock  widgets.Widgeter
 	status widgets.Widgeter
 
-	// UI
-	quitButton *Button
-
-	// DATA
-	obsWebsocketStatus bool
-	muObsWebSocket     *sync.Mutex
+	// SERVICES
+	obsService *services.ObsService
 }
 
 func (g *Game) Update() error {
@@ -55,10 +51,7 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeigh
 }
 
 func main() {
-	game := &Game{
-		obsWebsocketStatus: false,
-		muObsWebSocket:     &sync.Mutex{},
-	}
+	game := &Game{}
 
 	// Load cursorAsset
 	cursorAsset, err := utils.NewAssetFromPath("./assets/cursor-idle.png")
@@ -71,27 +64,13 @@ func main() {
 		ebiten.SetCursorMode(ebiten.CursorModeHidden)
 	}
 
-	// Load buttonAsset
-	buttonAsset, err := utils.LoadImageAsset("./assets/button-idle.png")
-	if err != nil {
-		fmt.Println("WARN: Cursor asset could not be loaded,", err)
-	} else {
-		game.buttonAsset = buttonAsset
-	}
-
-	// Add quitButton
-	game.quitButton = &Button{
-		DrawOptions: &ebiten.DrawImageOptions{},
-		Image:       game.buttonAsset,
-	}
-
 	clock, err := widgets.NewClockWidget()
 	if err != nil {
 		log.Fatal(err)
 	}
 	game.clock = clock
 
-	status, err := widgets.NewStatusWidget()
+	status, err := widgets.NewStatusWidget(services.NewObsService("127.0.0.1:4455"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -100,7 +79,7 @@ func main() {
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(false)
-	ebiten.SetFullscreen(true)
+	ebiten.SetFullscreen(false)
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}
