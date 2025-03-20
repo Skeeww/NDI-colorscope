@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"fmt"
 	"image"
 	"os"
 
@@ -33,7 +32,6 @@ func LoadFontAsset(path string) (*text.GoTextFaceSource, error) {
 	if err != nil {
 		return nil, err
 	}
-	fmt.Println(face.Metadata().Weight)
 
 	return face, nil
 }

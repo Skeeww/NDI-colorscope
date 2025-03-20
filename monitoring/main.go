@@ -11,22 +11,13 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 )
 
-type Button struct {
-	DrawOptions *ebiten.DrawImageOptions
-	Image       *ebiten.Image
-}
-
 type Game struct {
 	// ASSETS
 	cursorAsset *utils.Asset
-	buttonAsset *ebiten.Image
 
 	// WIDGETS
 	clock  widgets.Widgeter
 	status widgets.Widgeter
-
-	// SERVICES
-	obsService *services.ObsService
 }
 
 func (g *Game) Update() error {
@@ -68,12 +59,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	game.clock = clock
-
 	status, err := widgets.NewStatusWidget(services.NewObsService("127.0.0.1:4455"))
 	if err != nil {
 		log.Fatal(err)
 	}
+	services.NewInternetService("google.fr")
+
+	game.clock = clock
 	game.status = status
 
 	ebiten.SetWindowSize(640*16/9, 640)
