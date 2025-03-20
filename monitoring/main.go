@@ -2,16 +2,12 @@ package main
 
 import (
 	"fmt"
-	"image/color"
 	"log"
-	"math"
-	"time"
 
 	"enssat.tv/monitoring/utils"
+	"enssat.tv/monitoring/widgets"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 type Button struct {
@@ -24,14 +20,11 @@ type Game struct {
 	cursorAsset *utils.Asset
 	buttonAsset *ebiten.Image
 
-	// WINDOWS
-	winClock *ebiten.Image
+	// WIDGETS
+	clock widgets.Widgeter
 
 	// UI
 	quitButton *Button
-
-	// FONTS
-	Font *text.GoTextFaceSource
 }
 
 func (g *Game) Update() error {
@@ -41,37 +34,8 @@ func (g *Game) Update() error {
 func (g *Game) Draw(screen *ebiten.Image) {
 	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
 
-	// UI Clock
-	radius := 195.0
-	alpha := (math.Pi * 2.0) / 60.0
-	offset := -math.Pi / 2
-	currentTime := time.Now()
-	for i := 1; i < 60; i++ {
-		x := float64(g.winClock.Bounds().Dx()/2) + math.Cos(alpha*float64(i)+offset)*float64(radius)
-		y := float64(g.winClock.Bounds().Dy()/2) + math.Sin(alpha*float64(i)+offset)*float64(radius)
-		if currentTime.Second() > i {
-			vector.DrawFilledCircle(g.winClock, float32(x), float32(y), 5, color.White, true)
-		}
-	}
-	textFace := &text.GoTextFace{
-		Source: g.Font,
-		Size:   60,
-	}
-	textW, textH := text.Measure(fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), textFace, 0.0)
-	clockX := float64(g.winClock.Bounds().Dx()/2) - (textW / 2)
-	clockY := float64(g.winClock.Bounds().Dy()/2) - (textH / 2)
-	op := ebiten.DrawImageOptions{}
-	op.GeoM.Translate(clockX, clockY)
-	if currentTime.Second()%2 == 0 {
-		text.Draw(g.winClock, fmt.Sprintf("%d:%02d", currentTime.Hour(), currentTime.Minute()), textFace, &text.DrawOptions{
-			DrawImageOptions: op,
-		})
-	} else {
-		text.Draw(g.winClock, fmt.Sprintf("%d %02d", currentTime.Hour(), currentTime.Minute()), textFace, &text.DrawOptions{
-			DrawImageOptions: op,
-		})
-	}
-	screen.DrawImage(g.winClock, nil)
+	// Widgets
+	g.clock.Render(screen)
 
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
@@ -110,21 +74,16 @@ func main() {
 		Image:       game.buttonAsset,
 	}
 
-	// Load fonts
-	font, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-ExtraBold.ttf")
+	clock, err := widgets.NewClockWidget()
 	if err != nil {
-		fmt.Println("WARN: Font could not be loaded,", err)
-	} else {
-		game.Font = font
+		log.Fatal(err)
 	}
-
-	// Create windows
-	game.winClock = ebiten.NewImage(400, 400)
+	game.clock = clock
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(false)
-	ebiten.SetFullscreen(true)
+	ebiten.SetFullscreen(false)
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}
