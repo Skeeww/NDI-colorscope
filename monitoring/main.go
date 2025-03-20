@@ -66,6 +66,7 @@ func main() {
 		ebiten.SetCursorMode(ebiten.CursorModeVisible)
 		fmt.Println("WARN: Cursor asset could not be loaded,", err)
 	} else {
+		cursorAsset.SetScaleFactor(4)
 		game.cursorAsset = cursorAsset
 		ebiten.SetCursorMode(ebiten.CursorModeHidden)
 	}
@@ -99,7 +100,7 @@ func main() {
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(false)
-	ebiten.SetFullscreen(false)
+	ebiten.SetFullscreen(true)
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}

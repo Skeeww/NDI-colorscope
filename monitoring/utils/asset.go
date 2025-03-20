@@ -33,3 +33,8 @@ func (a *Asset) SetScale(width, height float64) {
 	a.Options.GeoM.SetElement(0, 0, width/float64(size.X))
 	a.Options.GeoM.SetElement(1, 1, height/float64(size.Y))
 }
+
+func (a *Asset) SetScaleFactor(factor float64) {
+	a.Options.GeoM.SetElement(0, 0, a.Options.GeoM.Element(0, 0)*factor)
+	a.Options.GeoM.SetElement(1, 1, a.Options.GeoM.Element(1, 1)*factor)
+}
