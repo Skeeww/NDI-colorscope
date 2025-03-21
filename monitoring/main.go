@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"math/rand"
 	"time"
 
 	"enssat.tv/monitoring/services"
@@ -18,8 +19,9 @@ type Game struct {
 	cursorAsset *utils.Asset
 
 	// WIDGETS
-	clock  widgets.Widgeter
-	status widgets.Widgeter
+	clock          widgets.Widgeter
+	status         widgets.Widgeter
+	bandwidthStats widgets.Widgeter
 
 	// SERVICES
 	obsService services.Servicer
@@ -39,6 +41,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	// Widgets
 	g.clock.Render(screen)
 	g.status.RenderAt(screen, 600, 0)
+	g.bandwidthStats.RenderAt(screen, 750, 0)
 
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
@@ -66,11 +69,6 @@ func (g *Game) CreateObsClient() {
 	*g.obsClientP = client
 	defer client.Disconnect()
 
-	g.obsService.Monitor()
-	go client.Listen(func(a any) {
-		g.obsService.Monitor()
-	})
-
 	tick := time.NewTicker(1 * time.Second)
 	defer tick.Stop()
 
@@ -89,6 +87,14 @@ func main() {
 	game := &Game{
 		obsClientP: new(*goobs.Client),
 	}
+	game.obsService = services.NewObsMultiService(game.obsClientP)
+	game.netService = services.NewInternetService("google.fr", &services.ServiceOptions{
+		SelfLaunch:  true,
+		RefreshRate: 5 * time.Second,
+	})
+
+	// Handle OBS Websocket
+	go game.CreateObsClient()
 
 	// Load cursorAsset
 	cursorAsset, err := utils.NewAssetFromPath("./assets/cursor-idle.png")
@@ -101,30 +107,38 @@ func main() {
 		ebiten.SetCursorMode(ebiten.CursorModeHidden)
 	}
 
-	clock, err := widgets.NewClockWidget()
+	game.clock, err = widgets.NewClockWidget()
+	if err != nil {
+		log.Fatal(err)
+	}
+	game.status, err = widgets.NewStatusWidget([]services.Servicer{game.netService, game.obsService})
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	game.obsService = services.NewObsMultiService(game.obsClientP)
-	game.netService = services.NewInternetService("google.fr")
+	myVal := new(float64)
+	go func() {
+		for {
+			*myVal = (rand.Float64() * 8000)
+			time.Sleep(1 * time.Second)
+		}
+	}()
 
-	// Reconnecting OBS Websocket
-	go game.CreateObsClient()
-
-	status, err := widgets.NewStatusWidget([]services.Servicer{game.netService, game.obsService})
-	if err != nil {
-		log.Fatal(err)
+	if obsService, ok := game.obsService.(*services.ObsMultiService); ok {
+		game.bandwidthStats, err = widgets.NewStatisticWidget("Bandwidth", &obsService.CurrentBandwidth)
+		if err != nil {
+			log.Fatal(err)
+		}
 	}
-
-	game.clock = clock
-	game.status = status
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(true)
 	ebiten.SetFullscreen(false)
-	if err := ebiten.RunGame(game); err != nil {
+	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
+		DisableHiDPI:    false,
+		GraphicsLibrary: ebiten.GraphicsLibraryAuto,
+	}); err != nil {
 		log.Fatal(err)
 	}
 }

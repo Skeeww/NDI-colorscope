@@ -1,14 +1,20 @@
 package services
 
 import (
+	"time"
+
 	"enssat.tv/monitoring/utils"
 	"github.com/andreykaipov/goobs"
 )
 
 type ObsMultiService struct {
-	Client         **goobs.Client
-	ServicesName   []string
-	ServicesStatus []uint
+	Client           **goobs.Client
+	ServicesName     []string
+	ServicesStatus   []uint
+	CurrentBandwidth float64
+
+	outputBytes float64
+	lastUpdate  time.Time
 }
 
 func NewObsMultiService(client **goobs.Client) *ObsMultiService {
@@ -16,6 +22,8 @@ func NewObsMultiService(client **goobs.Client) *ObsMultiService {
 		Client:         client,
 		ServicesName:   []string{"OBS", "FPS", "RES", "BDW"},
 		ServicesStatus: []uint{StatusUnknown, StatusUnknown, StatusUnknown, StatusUnknown},
+		outputBytes:    0,
+		lastUpdate:     time.Now(),
 	}
 
 	return srv
@@ -90,15 +98,24 @@ func (s *ObsMultiService) Monitor() {
 		s.SetStatus("BDW", StatusFailed)
 	} else {
 		if streamStatus.OutputActive {
-			if streamStatus.OutputBytes >= 8000 {
+			// Compute bytes rate (bytes/s)
+			deltaTime := time.Since(s.lastUpdate)
+			deltaBandwidth := streamStatus.OutputBytes - s.outputBytes
+			s.CurrentBandwidth = (deltaBandwidth / deltaTime.Seconds()) * 8 / 1000 // to kbps
+			s.outputBytes = streamStatus.OutputBytes
+
+			if s.CurrentBandwidth >= 8000 {
 				s.SetStatus("BDW", StatusWorking)
-			} else if streamStatus.OutputBytes >= 5000 {
+			} else if s.CurrentBandwidth >= 5000 {
 				s.SetStatus("BDW", StatusDegraded)
 			} else {
 				s.SetStatus("BDW", StatusFailed)
 			}
 		} else {
+			s.CurrentBandwidth = 0
 			s.SetStatus("BDW", StatusUnknown)
 		}
 	}
+
+	s.lastUpdate = time.Now()
 }
