@@ -7,7 +7,7 @@ Outil de surveillance pour anticiper et intervenir sur d'éventuelles défaillan
 ## Compilation
 
 ```bash
-go build main.go image.go asset.go
+go build main.go
 ```
 
 ## Run
@@ -19,5 +19,5 @@ go build main.go image.go asset.go
 ou en utilisant **Go** sans compilation
 
 ```bash
-go run main.go image.go asset.go
+go run main.go
 ```

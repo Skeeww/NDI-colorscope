@@ -3,10 +3,12 @@ package main
 import (
 	"fmt"
 	"log"
+	"time"
 
 	"enssat.tv/monitoring/services"
 	"enssat.tv/monitoring/utils"
 	"enssat.tv/monitoring/widgets"
+	"github.com/andreykaipov/goobs"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 )
@@ -18,6 +20,13 @@ type Game struct {
 	// WIDGETS
 	clock  widgets.Widgeter
 	status widgets.Widgeter
+
+	// SERVICES
+	obsService services.Servicer
+	netService services.Servicer
+
+	// OBS CLIENT
+	obsClientP **goobs.Client
 }
 
 func (g *Game) Update() error {
@@ -41,8 +50,45 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeigh
 	return 1920, 1080
 }
 
+func (g *Game) CreateObsClient() {
+	defer func() {
+		*g.obsClientP = nil
+		g.obsService.Monitor()
+		time.Sleep(5 * time.Second)
+		go g.CreateObsClient()
+	}()
+
+	client, err := goobs.New("127.0.0.1:4455")
+	if err != nil {
+		log.Println("WARN:", err)
+		return
+	}
+	*g.obsClientP = client
+	defer client.Disconnect()
+
+	g.obsService.Monitor()
+	go client.Listen(func(a any) {
+		g.obsService.Monitor()
+	})
+
+	tick := time.NewTicker(1 * time.Second)
+	defer tick.Stop()
+
+	for {
+		<-tick.C
+		_, err := client.General.GetVersion()
+		if err != nil {
+			log.Println("WARN:", err)
+			return
+		}
+		g.obsService.Monitor()
+	}
+}
+
 func main() {
-	game := &Game{}
+	game := &Game{
+		obsClientP: new(*goobs.Client),
+	}
 
 	// Load cursorAsset
 	cursorAsset, err := utils.NewAssetFromPath("./assets/cursor-idle.png")
@@ -60,14 +106,13 @@ func main() {
 		log.Fatal(err)
 	}
 
-	srvs := []services.Servicer{
-		services.NewObsService(nil),
-		services.NewInternetService("google.fr"),
-		services.NewBandwidthService(nil),
-		services.NewResolutionService(nil),
-		services.NewFramerateService(nil),
-	}
-	status, err := widgets.NewStatusWidget(srvs)
+	game.obsService = services.NewObsMultiService(game.obsClientP)
+	game.netService = services.NewInternetService("google.fr")
+
+	// Reconnecting OBS Websocket
+	go game.CreateObsClient()
+
+	status, err := widgets.NewStatusWidget([]services.Servicer{game.netService, game.obsService})
 	if err != nil {
 		log.Fatal(err)
 	}

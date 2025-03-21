@@ -64,16 +64,34 @@ func (w *StatusWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
 			PaddingVertical:   8,
 		}
 
-		switch service.GetStatus() {
-		case services.StatusWorking:
-			style.BackgroundColor = color.RGBA{G: 255}
-		case services.StatusDegraded:
-			style.BackgroundColor = color.RGBA{R: 255, G: 165}
-		case services.StatusFailed:
-			style.BackgroundColor = color.RGBA{R: 255}
+		if srv, ok := service.(services.SingleServicer); ok {
+			switch srv.GetStatus() {
+			case services.StatusWorking:
+				style.BackgroundColor = color.RGBA{G: 255}
+			case services.StatusDegraded:
+				style.BackgroundColor = color.RGBA{R: 255, G: 165}
+			case services.StatusFailed:
+				style.BackgroundColor = color.RGBA{R: 255}
+			default:
+				style.BackgroundColor = color.Transparent
+			}
+			ui.DrawText(w.OffScreen, srv.GetName(), 0, float32(i)*50, font, style)
+		} else if srvs, ok := service.(services.MultiServicer); ok {
+			servicesName, servicesStatus := srvs.GetStatus()
+			for j, name := range servicesName {
+				switch servicesStatus[j] {
+				case services.StatusWorking:
+					style.BackgroundColor = color.RGBA{G: 255}
+				case services.StatusDegraded:
+					style.BackgroundColor = color.RGBA{R: 255, G: 165}
+				case services.StatusFailed:
+					style.BackgroundColor = color.RGBA{R: 255}
+				default:
+					style.BackgroundColor = color.Transparent
+				}
+				ui.DrawText(w.OffScreen, name, 0, float32(i+j)*50, font, style)
+			}
 		}
-
-		ui.DrawText(w.OffScreen, service.GetName(), 0, float32(i)*50, font, style)
 	}
 
 	op := &ebiten.DrawImageOptions{}
