@@ -3,9 +3,10 @@ package main
 import (
 	"fmt"
 	"log"
-	"math/rand"
+	"math/rand/v2"
 	"time"
 
+	"enssat.tv/monitoring/libs/ndi"
 	"enssat.tv/monitoring/services"
 	"enssat.tv/monitoring/utils"
 	"enssat.tv/monitoring/widgets"
@@ -84,6 +85,25 @@ func (g *Game) CreateObsClient() {
 }
 
 func main() {
+	ndiHandler, err := ndi.LoadNDI()
+	if err != nil {
+		panic(err)
+	}
+	defer func() {
+		if err := ndi.UnloadNDI(ndiHandler); err != nil {
+			panic(err)
+		}
+	}()
+
+	sources, err := ndi.ListSources(1000)
+	if err != nil {
+		panic(err)
+	}
+
+	for _, v := range sources {
+		fmt.Println(v.ToString())
+	}
+
 	game := &Game{
 		obsClientP: new(*goobs.Client),
 	}
@@ -133,7 +153,7 @@ func main() {
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
-	ebiten.SetVsyncEnabled(true)
+	ebiten.SetVsyncEnabled(false)
 	ebiten.SetFullscreen(false)
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
