@@ -1,3 +1,5 @@
+//go:build darwin || freebsd || linux || netbsd || windows
+
 package ndi
 
 import (
@@ -5,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime"
 	"unsafe"
 
 	"enssat.tv/monitoring/utils"
@@ -15,10 +18,25 @@ var logger log.Logger = *log.New(os.Stdout, "NDI", log.Default().Flags())
 var ndiFindInstance uintptr
 
 func LoadNDI() (uintptr, error) {
-	ndiHandler, err := purego.Dlopen("/mnt/NDI/NDI_SDK/lib/x86_64-linux-gnu/libndi.so", purego.RTLD_NOW|purego.RTLD_GLOBAL)
-	if err != nil {
-		return 0, err
+	var ndiHandler uintptr
+
+	switch runtime.GOOS {
+	case "linux":
+		handler, err := purego.Dlopen("/usr/lib/libndi.so", purego.RTLD_NOW|purego.RTLD_GLOBAL)
+		if err != nil {
+			return 0, err
+		}
+		ndiHandler = handler
+	case "windows":
+		panic("windows is not currently supported!")
+		// handler, err := windows.NewLazyDLL()
+		// if err != nil {
+		// 	return 0, err
+		// }
+		// ndiHandler = uintptr(handler)
+		// break
 	}
+
 	logger.Println("libndi.so found")
 
 	purego.RegisterLibFunc(&NDILibInitialize, ndiHandler, "NDIlib_initialize")
@@ -123,11 +141,7 @@ func RecvSource(source NDISource) (chan []uint8, error) {
 	go func() {
 		for {
 			frameType := NDILibRecvCaptureV3(pReceiver, pVideoData, nil, nil, 1000)
-			if frameType != FrameTypeVideo {
-				continue
-			}
-			fmt.Println(pVideoData.ToString())
-			if pVideoData == nil || pVideoData.LineStride != 1920*2 {
+			if frameType != FrameTypeVideo || pVideoData.LineStride == 0 || pVideoData.FourCC != FourCCTypeUyvy {
 				continue
 			}
 			bufferChannel <- *UYVYProgressiveToRGBAProgressive(pVideoData)
