@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"math/rand/v2"
 	"time"
 
 	"enssat.tv/monitoring/libs/ndi"
@@ -101,7 +100,7 @@ func main() {
 	}
 
 	for _, v := range sources {
-		fmt.Println(v.ToString())
+		ndi.RecvSource(*v)
 	}
 
 	game := &Game{
@@ -135,14 +134,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-
-	myVal := new(float64)
-	go func() {
-		for {
-			*myVal = (rand.Float64() * 8000)
-			time.Sleep(1 * time.Second)
-		}
-	}()
 
 	if obsService, ok := game.obsService.(*services.ObsMultiService); ok {
 		game.bandwidthStats, err = widgets.NewStatisticWidget("Bandwidth", &obsService.CurrentBandwidth)

@@ -2,10 +2,13 @@ package ndi
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"os"
+	"time"
 	"unsafe"
 
+	"enssat.tv/monitoring/utils"
 	"github.com/ebitengine/purego"
 )
 
@@ -17,10 +20,15 @@ func LoadNDI() (uintptr, error) {
 	if err != nil {
 		return 0, err
 	}
-	logger.Println("NDI library loaded")
+	logger.Println("libndi.so found")
 
 	purego.RegisterLibFunc(&NDILibInitialize, ndiHandler, "NDIlib_initialize")
 	logger.Println("registred function NDIlib_initialize()")
+	purego.RegisterLibFunc(&NDILibDestroy, ndiHandler, "NDIlib_destroy")
+	logger.Println("registred function NDIlib_destroy()")
+	purego.RegisterLibFunc(&NDILibVersion, ndiHandler, "NDIlib_version")
+
+	logger.Println("registred function NDIlib_version()")
 	purego.RegisterLibFunc(&NDILibFindCreateV2, ndiHandler, "NDIlib_find_create_v2")
 	logger.Println("registred function NDIlib_find_create_v2()")
 	purego.RegisterLibFunc(&NDILibFindWaitForSources, ndiHandler, "NDIlib_find_wait_for_sources")
@@ -28,10 +36,24 @@ func LoadNDI() (uintptr, error) {
 	purego.RegisterLibFunc(&NDILibFindGetCurrentSources, ndiHandler, "NDIlib_find_get_current_sources")
 	logger.Println("registred function NDIlib_find_get_current_sources()")
 
-	NDILibInitialize()
+	purego.RegisterLibFunc(&NDILibRecvCreateV3, ndiHandler, "NDIlib_recv_create_v3")
+	logger.Println("registred function NDIlib_recv_create_v3()")
+	purego.RegisterLibFunc(&NDILibRecvCaptureV3, ndiHandler, "NDIlib_recv_capture_v3")
+	logger.Println("registred function NDIlib_recv_capture_v3()")
+	purego.RegisterLibFunc(&NDILibRecvFreeVideoV2, ndiHandler, "NDIlib_recv_free_video_v2")
+	logger.Println("registred function NDIlib_recv_free_video_v2()")
+
+	if !NDILibInitialize() {
+		return 0, errors.New("NDIlib failed to initialize")
+	}
+
+	pVersion := NDILibVersion()
+	version := utils.CStringToGo(uintptr(unsafe.Pointer(pVersion)))
+	logger.Println("NDIlib version", version)
 
 	ndiFindInstance = NDILibFindCreateV2()
 
+	logger.Println("NDI library loaded")
 	return ndiHandler, nil
 }
 
@@ -45,6 +67,7 @@ func UnloadNDI(ndiHandler uintptr) error {
 	}
 
 	// TODO: Call ndi unload method
+	NDILibDestroy()
 
 	if err := purego.Dlclose(ndiHandler); err != nil {
 		return err
@@ -73,8 +96,42 @@ func ListSources(timeout uint32) ([]*NDISource, error) {
 	pointer := *(*unsafe.Pointer)(unsafe.Pointer(&pFirstNDISource))
 	for i := range sources {
 		sources[i] = (*NDISource)(pointer)
+		fmt.Println("source pointer", pointer)
+		fmt.Println("source struct pointer", unsafe.Pointer(sources[i]))
 		pointer = unsafe.Add(pointer, unsafe.Sizeof(NDISource{}))
 	}
 
 	return sources, nil
+}
+
+func RecvSource(source NDISource) error {
+	if ndiFindInstance == 0 {
+		return errors.New("ndi library has not been initialized, make sure you have called LoadNDI() before")
+	}
+
+	ndiRecvCreateSettings := &NDIRecvCreateV3{
+		Source:           source,
+		ColorFormat:      RecvColorFormatFastest,
+		Bandwidth:        RecvBandwidthHighest,
+		AllowVideoFields: true,
+		Name:             nil,
+	}
+
+	pReceiver := NDILibRecvCreateV3(uintptr(unsafe.Pointer(ndiRecvCreateSettings)))
+	pVideoData := new(NDIVideoFrameV2)
+
+	go func() {
+		for {
+			frameType := NDILibRecvCaptureV3(pReceiver, pVideoData, nil, nil, 1000)
+			if frameType != FrameTypeVideo {
+				continue
+			}
+			fmt.Println(pVideoData.ToString())
+			NDILibRecvFreeVideoV2(pReceiver, pVideoData)
+			UYVYProgressiveToRGBProgressive(pVideoData)
+			time.Sleep(1 * time.Second)
+		}
+	}()
+
+	return nil
 }
