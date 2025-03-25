@@ -29,9 +29,15 @@ type Game struct {
 
 	// OBS CLIENT
 	obsClientP **goobs.Client
+
+	// NDI
+	videoBufferChannel chan []uint8
+	ndiBuf             []uint8
+	ndiOutput          *ebiten.Image
 }
 
 func (g *Game) Update() error {
+	g.ndiBuf = <-g.videoBufferChannel
 	return nil
 }
 
@@ -42,6 +48,10 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.clock.Render(screen)
 	g.status.RenderAt(screen, 600, 0)
 	g.bandwidthStats.RenderAt(screen, 750, 0)
+
+	// NDI
+	g.ndiOutput.WritePixels(g.ndiBuf)
+	screen.DrawImage(g.ndiOutput, &ebiten.DrawImageOptions{})
 
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
@@ -84,27 +94,9 @@ func (g *Game) CreateObsClient() {
 }
 
 func main() {
-	ndiHandler, err := ndi.LoadNDI()
-	if err != nil {
-		panic(err)
-	}
-	defer func() {
-		if err := ndi.UnloadNDI(ndiHandler); err != nil {
-			panic(err)
-		}
-	}()
-
-	sources, err := ndi.ListSources(1000)
-	if err != nil {
-		panic(err)
-	}
-
-	for _, v := range sources {
-		ndi.RecvSource(*v)
-	}
-
 	game := &Game{
 		obsClientP: new(*goobs.Client),
+		ndiOutput:  ebiten.NewImage(22, 22),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService("google.fr", &services.ServiceOptions{
@@ -142,10 +134,29 @@ func main() {
 		}
 	}
 
+	ndiHandler, err := ndi.LoadNDI()
+	if err != nil {
+		panic(err)
+	}
+	defer func() {
+		if err := ndi.UnloadNDI(ndiHandler); err != nil {
+			panic(err)
+		}
+	}()
+
+	sources, err := ndi.ListSources(1000)
+	if err != nil {
+		panic(err)
+	}
+
+	for _, v := range sources {
+		game.videoBufferChannel, _ = ndi.RecvSource(*v)
+	}
+
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(false)
-	ebiten.SetFullscreen(false)
+	ebiten.SetFullscreen(true)
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
 		GraphicsLibrary: ebiten.GraphicsLibraryAuto,

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"time"
 	"unsafe"
 
 	"enssat.tv/monitoring/utils"
@@ -104,9 +103,9 @@ func ListSources(timeout uint32) ([]*NDISource, error) {
 	return sources, nil
 }
 
-func RecvSource(source NDISource) error {
+func RecvSource(source NDISource) (chan []uint8, error) {
 	if ndiFindInstance == 0 {
-		return errors.New("ndi library has not been initialized, make sure you have called LoadNDI() before")
+		return nil, errors.New("ndi library has not been initialized, make sure you have called LoadNDI() before")
 	}
 
 	ndiRecvCreateSettings := &NDIRecvCreateV3{
@@ -119,6 +118,7 @@ func RecvSource(source NDISource) error {
 
 	pReceiver := NDILibRecvCreateV3(uintptr(unsafe.Pointer(ndiRecvCreateSettings)))
 	pVideoData := new(NDIVideoFrameV2)
+	bufferChannel := make(chan []uint8)
 
 	go func() {
 		for {
@@ -127,11 +127,13 @@ func RecvSource(source NDISource) error {
 				continue
 			}
 			fmt.Println(pVideoData.ToString())
+			if pVideoData == nil || pVideoData.LineStride != 1920*2 {
+				continue
+			}
+			bufferChannel <- *UYVYProgressiveToRGBAProgressive(pVideoData)
 			NDILibRecvFreeVideoV2(pReceiver, pVideoData)
-			UYVYProgressiveToRGBProgressive(pVideoData)
-			time.Sleep(1 * time.Second)
 		}
 	}()
 
-	return nil
+	return bufferChannel, nil
 }
