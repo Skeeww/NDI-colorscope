@@ -157,7 +157,7 @@ func main() {
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
-	ebiten.SetVsyncEnabled(false)
+	ebiten.SetVsyncEnabled(true)
 	ebiten.SetFullscreen(false)
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
@@ -166,26 +166,3 @@ func main() {
 		log.Fatal(err)
 	}
 }
-
-// func main() {
-// 	ndiHandler, err := ndi.LoadNDI()
-// 	if err != nil {
-// 		panic(err)
-// 	}
-// 	defer func() {
-// 		if err := ndi.UnloadNDI(ndiHandler); err != nil {
-// 			panic(err)
-// 		}
-// 	}()
-
-// 	sources, err := ndi.ListSources(1000)
-// 	if err != nil {
-// 		panic(err)
-// 	}
-
-// 	for _, v := range sources {
-// 		ndi.RecvSource(*v)
-// 	}
-
-// 	select {}
-// }
