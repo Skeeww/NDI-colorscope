@@ -101,6 +101,11 @@ type NDIVideoFrameV2 struct {
 	Timestamp              int64
 }
 
+type VideoFrame struct {
+	*NDIVideoFrameV2
+	Frame *[]uint8
+}
+
 func (s *NDISource) ToString() string {
 	name := utils.CStringToGo(uintptr(unsafe.Pointer(s.Name)))
 	url := utils.CStringToGo(uintptr(unsafe.Pointer(s.Url)))

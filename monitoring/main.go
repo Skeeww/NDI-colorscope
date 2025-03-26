@@ -31,34 +31,34 @@ type Game struct {
 	obsClientP **goobs.Client
 
 	// NDI
-	videoBufferChannel chan *[]uint8
-	ndiBuf             *[]uint8
-	ndiOutput          *ebiten.Image
+	videoBufferChannel   chan ndi.VideoFrame
+	ndiCurrentVideoFrame ndi.VideoFrame
+	ndiOutput            *ebiten.Image
 }
 
 func (g *Game) Update() error {
-	g.ndiBuf = <-g.videoBufferChannel
+	g.ndiCurrentVideoFrame = <-g.videoBufferChannel
 	return nil
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
-	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
+	// NDI
+	g.ndiOutput.Clear()
+	g.ndiOutput.WritePixels(*g.ndiCurrentVideoFrame.Frame)
+	op := &ebiten.DrawImageOptions{}
+	screen.DrawImage(g.ndiOutput, op)
 
 	// Widgets
 	g.clock.Render(screen)
 	g.status.RenderAt(screen, 600, 0)
 	g.bandwidthStats.RenderAt(screen, 750, 0)
 
-	// NDI
-	g.ndiOutput.WritePixels(*g.ndiBuf)
-	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Translate(640, 360)
-	screen.DrawImage(g.ndiOutput, op)
-
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
 	g.cursorAsset.SetPosition(float64(cursorX), float64(cursorY))
 	g.cursorAsset.Draw(screen)
+
+	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
@@ -98,7 +98,6 @@ func (g *Game) CreateObsClient() {
 func main() {
 	game := &Game{
 		obsClientP: new(*goobs.Client),
-		ndiOutput:  ebiten.NewImage(640, 360),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService("google.fr", &services.ServiceOptions{
@@ -153,12 +152,14 @@ func main() {
 
 	for _, v := range sources {
 		game.videoBufferChannel, _ = ndi.RecvSource(*v)
+		firstFrame := <-game.videoBufferChannel
+		game.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
 	}
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
-	ebiten.SetVsyncEnabled(true)
-	ebiten.SetFullscreen(false)
+	ebiten.SetVsyncEnabled(false)
+	ebiten.SetFullscreen(true)
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
 		GraphicsLibrary: ebiten.GraphicsLibraryAuto,
