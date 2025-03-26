@@ -129,7 +129,7 @@ func RecvSource(source NDISource) (frameChannel chan VideoFrame, err error) {
 	ndiRecvCreateSettings := &NDIRecvCreateV3{
 		Source:           source,
 		ColorFormat:      RecvColorFormatFastest,
-		Bandwidth:        RecvBandwidthHighest,
+		Bandwidth:        RecvBandwidthLowest,
 		AllowVideoFields: true,
 		Name:             nil,
 	}
