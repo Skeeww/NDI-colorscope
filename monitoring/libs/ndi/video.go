@@ -1,8 +1,6 @@
 package ndi
 
-import (
-	"unsafe"
-)
+import "unsafe"
 
 type Macropixel struct {
 	U0 uint8
@@ -20,24 +18,27 @@ const (
 )
 
 func UYVYProgressiveToRGBAProgressive(pVideoFrame *NDIVideoFrameV2) *[]uint8 {
-	frame := make([]uint8, 22*22*4)
+	frame := make([]uint8, pVideoFrame.XRes*pVideoFrame.YRes*4)
 	pBlock := unsafe.Pointer(pVideoFrame.Pdata)
 	var macropixelBuffer *Macropixel
-	for i := 0; i < 250; i++ {
-		macropixelBuffer = (*Macropixel)(pBlock)
-		r, g, b := YUV2RGB(macropixelBuffer.Y0, macropixelBuffer.U0, macropixelBuffer.V0)
-		// First pixel
-		frame[i*3] = r
-		frame[i*3+1] = g
-		frame[i*3+2] = b
-		frame[i*3+3] = 0
-		// Second pixel
-		r, g, b = YUV2RGB(macropixelBuffer.Y1, macropixelBuffer.U0, macropixelBuffer.V0)
-		frame[(i+1)*3] = r
-		frame[(i+1)*3+1] = g
-		frame[(i+1)*3+2] = b
-		frame[(i+1)*3+3] = 0
-		pBlock = unsafe.Add(pBlock, unsafe.Sizeof(Macropixel{}))
+	for y := 0; y < int(pVideoFrame.YRes); y++ {
+		for x := 0; x < int(pVideoFrame.LineStride)/2; x += 2 {
+			macropixelBuffer = (*Macropixel)(pBlock)
+			r, g, b := YUV2RGB(macropixelBuffer.Y0, macropixelBuffer.U0, macropixelBuffer.V0)
+			idx := y*int(pVideoFrame.LineStride)/2 + x
+			// First pixel
+			frame[idx*4] = r
+			frame[idx*4+1] = g
+			frame[idx*4+2] = b
+			frame[idx*4+3] = 255
+			// Second pixel
+			r, g, b = YUV2RGB(macropixelBuffer.Y1, macropixelBuffer.U0, macropixelBuffer.V0)
+			frame[(idx+1)*4] = r
+			frame[(idx+1)*4+1] = g
+			frame[(idx+1)*4+2] = b
+			frame[(idx+1)*4+3] = 255
+			pBlock = unsafe.Add(pBlock, unsafe.Sizeof(Macropixel{}))
+		}
 	}
 	return &frame
 }
