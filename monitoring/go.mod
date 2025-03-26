@@ -3,7 +3,7 @@ module enssat.tv/monitoring
 go 1.24.1
 
 require (
-	github.com/andreykaipov/goobs v1.5.5
+	github.com/andreykaipov/goobs v1.5.6
 	github.com/ebitengine/purego v0.8.2
 	github.com/hajimehoshi/ebiten/v2 v2.8.6
 	github.com/prometheus-community/pro-bing v0.6.1
