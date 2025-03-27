@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"runtime"
 	"unsafe"
 
 	"enssat.tv/monitoring/utils"
@@ -16,25 +15,12 @@ import (
 
 var logger log.Logger = *log.New(os.Stdout, "NDI", log.Default().Flags())
 var ndiFindInstance uintptr
+var sources = make([]*NDISource, 0)
 
 func LoadNDI() (uintptr, error) {
-	var ndiHandler uintptr
-
-	switch runtime.GOOS {
-	case "linux":
-		handler, err := purego.Dlopen("/usr/lib/libndi.so", purego.RTLD_NOW|purego.RTLD_GLOBAL)
-		if err != nil {
-			return 0, err
-		}
-		ndiHandler = handler
-	case "windows":
-		panic("windows is not currently supported!")
-		// handler, err := windows.NewLazyDLL()
-		// if err != nil {
-		// 	return 0, err
-		// }
-		// ndiHandler = uintptr(handler)
-		// break
+	ndiHandler, err := GetNDILibraryHandler()
+	if err != nil {
+		return 0, err
 	}
 
 	logger.Println("libndi.so found")
@@ -74,27 +60,6 @@ func LoadNDI() (uintptr, error) {
 	return ndiHandler, nil
 }
 
-func UnloadNDI(ndiHandler uintptr) error {
-	if ndiHandler == 0 {
-		return errors.New("ndi library has not been initialized, make sure you have called LoadNDI() before")
-	}
-
-	if ndiFindInstance != 0 {
-		// TODO: Call unload ndi find instance method
-	}
-
-	// TODO: Call ndi unload method
-	NDILibDestroy()
-
-	if err := purego.Dlclose(ndiHandler); err != nil {
-		return err
-	}
-
-	logger.Println("NDI library unloaded")
-
-	return nil
-}
-
 func ListSources(timeout uint32) ([]*NDISource, error) {
 	if ndiFindInstance == 0 {
 		return nil, errors.New("ndi library has not been initialized, make sure you have called LoadNDI() before")
@@ -102,20 +67,20 @@ func ListSources(timeout uint32) ([]*NDISource, error) {
 
 	if !NDILibFindWaitForSources(ndiFindInstance, timeout) {
 		logger.Println("no new sources found")
-		return nil, nil
+		return sources, nil
 	}
 
 	var nbNDISources uint32 = 0
 	pFirstNDISource := NDILibFindGetCurrentSources(ndiFindInstance, &nbNDISources)
 	logger.Println("found", nbNDISources, "sources")
 
-	sources := make([]*NDISource, nbNDISources)
 	pointer := *(*unsafe.Pointer)(unsafe.Pointer(&pFirstNDISource))
-	for i := range sources {
-		sources[i] = (*NDISource)(pointer)
-		fmt.Println("source pointer", pointer)
-		fmt.Println("source struct pointer", unsafe.Pointer(sources[i]))
-		pointer = unsafe.Add(pointer, unsafe.Sizeof(NDISource{}))
+	if len(sources) < int(nbNDISources) {
+		sources = make([]*NDISource, 0)
+		for range int(nbNDISources) {
+			sources = append(sources, (*NDISource)(pointer))
+			pointer = unsafe.Add(pointer, unsafe.Sizeof(NDISource{}))
+		}
 	}
 
 	return sources, nil
@@ -143,6 +108,7 @@ func RecvSource(source NDISource) (frameChannel chan *VideoFrame, err error) {
 			// Get a whole frame
 			frameType := NDILibRecvCaptureV3(pReceiver, pVideoData, nil, nil, 1000)
 			if frameType != FrameTypeVideo || pVideoData.LineStride == 0 || pVideoData.FourCC != FourCCTypeUyvy {
+				fmt.Println(frameType)
 				continue
 			}
 			frame := UYVYProgressiveToRGBA(pVideoData)
