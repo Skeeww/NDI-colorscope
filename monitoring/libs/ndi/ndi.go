@@ -121,7 +121,7 @@ func ListSources(timeout uint32) ([]*NDISource, error) {
 	return sources, nil
 }
 
-func RecvSource(source NDISource) (frameChannel chan VideoFrame, err error) {
+func RecvSource(source NDISource) (frameChannel chan *VideoFrame, err error) {
 	if ndiFindInstance == 0 {
 		return nil, errors.New("ndi library has not been initialized, make sure you have called LoadNDI() before")
 	}
@@ -129,14 +129,14 @@ func RecvSource(source NDISource) (frameChannel chan VideoFrame, err error) {
 	ndiRecvCreateSettings := &NDIRecvCreateV3{
 		Source:           source,
 		ColorFormat:      RecvColorFormatFastest,
-		Bandwidth:        RecvBandwidthLowest,
+		Bandwidth:        RecvBandwidthHighest,
 		AllowVideoFields: true,
 		Name:             nil,
 	}
 
 	pReceiver := NDILibRecvCreateV3(uintptr(unsafe.Pointer(ndiRecvCreateSettings)))
 	pVideoData := new(NDIVideoFrameV2)
-	bufferChannel := make(chan VideoFrame, 20)
+	bufferChannel := make(chan *VideoFrame, 20)
 
 	go func() {
 		for {
@@ -148,7 +148,7 @@ func RecvSource(source NDISource) (frameChannel chan VideoFrame, err error) {
 			frame := UYVYProgressiveToRGBA(pVideoData)
 			yuvFrame := UYVYProgressive(pVideoData)
 			NDILibRecvFreeVideoV2(pReceiver, pVideoData)
-			bufferChannel <- VideoFrame{
+			bufferChannel <- &VideoFrame{
 				NDIVideoFrameV2: pVideoData,
 				Frame:           frame,
 				YUVFrame:        yuvFrame,
