@@ -3,9 +3,10 @@ package main
 import (
 	"fmt"
 	"log"
-	"math/rand"
 	"time"
 
+	"enssat.tv/monitoring/libs/ndi"
+	"enssat.tv/monitoring/scopes"
 	"enssat.tv/monitoring/services"
 	"enssat.tv/monitoring/utils"
 	"enssat.tv/monitoring/widgets"
@@ -22,6 +23,7 @@ type Game struct {
 	clock          widgets.Widgeter
 	status         widgets.Widgeter
 	bandwidthStats widgets.Widgeter
+	vectoreScope   widgets.Widgeter
 
 	// SERVICES
 	obsService services.Servicer
@@ -29,6 +31,14 @@ type Game struct {
 
 	// OBS CLIENT
 	obsClientP **goobs.Client
+
+	// NDI
+	videoBufferChannel   chan *ndi.VideoFrame
+	ndiCurrentVideoFrame *ndi.VideoFrame
+	ndiOutput            *ebiten.Image
+
+	// Scopes
+	vectorScopeImage **ebiten.Image
 }
 
 func (g *Game) Update() error {
@@ -36,17 +46,26 @@ func (g *Game) Update() error {
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
-	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
+	// NDI
+	g.ndiOutput.Clear()
+	g.ndiOutput.WritePixels(*g.ndiCurrentVideoFrame.Frame)
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Reset()
+	op.GeoM.Scale(float64(screen.Bounds().Dx())/float64(g.ndiCurrentVideoFrame.XRes), float64(screen.Bounds().Dy())/float64(g.ndiCurrentVideoFrame.YRes))
+	screen.DrawImage(g.ndiOutput, op)
 
 	// Widgets
 	g.clock.Render(screen)
 	g.status.RenderAt(screen, 600, 0)
 	g.bandwidthStats.RenderAt(screen, 750, 0)
+	g.vectoreScope.RenderAt(screen, 0, 800)
 
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
 	g.cursorAsset.SetPosition(float64(cursorX), float64(cursorY))
 	g.cursorAsset.Draw(screen)
+
+	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
@@ -84,8 +103,18 @@ func (g *Game) CreateObsClient() {
 }
 
 func main() {
+	// f, err := os.Create("./profile")
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// if err := pprof.StartCPUProfile(f); err != nil {
+	// 	log.Fatal(err)
+	// }
+
 	game := &Game{
-		obsClientP: new(*goobs.Client),
+		obsClientP:           new(*goobs.Client),
+		ndiCurrentVideoFrame: new(ndi.VideoFrame),
+		vectorScopeImage:     new(*ebiten.Image),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService("google.fr", &services.ServiceOptions{
@@ -116,14 +145,6 @@ func main() {
 		log.Fatal(err)
 	}
 
-	myVal := new(float64)
-	go func() {
-		for {
-			*myVal = (rand.Float64() * 8000)
-			time.Sleep(1 * time.Second)
-		}
-	}()
-
 	if obsService, ok := game.obsService.(*services.ObsMultiService); ok {
 		game.bandwidthStats, err = widgets.NewStatisticWidget("Bandwidth", &obsService.CurrentBandwidth)
 		if err != nil {
@@ -131,12 +152,51 @@ func main() {
 		}
 	}
 
+	ndiHandler, err := ndi.LoadNDI()
+	if err != nil {
+		panic(err)
+	}
+	defer func() {
+		if err := ndi.UnloadNDI(ndiHandler); err != nil {
+			panic(err)
+		}
+	}()
+
+	sources, err := ndi.ListSources(1000)
+	if err != nil {
+		panic(err)
+	}
+
+	for _, v := range sources {
+		game.videoBufferChannel, _ = ndi.RecvSource(*v)
+		firstFrame := <-game.videoBufferChannel
+		game.ndiCurrentVideoFrame = firstFrame
+		game.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
+		game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	go func() {
+		for {
+			game.ndiCurrentVideoFrame = <-game.videoBufferChannel
+			*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame)
+		}
+	}()
+
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
-	ebiten.SetVsyncEnabled(true)
-	ebiten.SetFullscreen(false)
+	ebiten.SetVsyncEnabled(false)
+	ebiten.SetFullscreen(true)
+	// go func() {
+	// 	time.Sleep(2 * time.Second)
+	// 	pprof.StopCPUProfile()
+	// 	log.Fatal(ebiten.Termination)
+	// }()
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
+		SingleThread:    false,
 		GraphicsLibrary: ebiten.GraphicsLibraryAuto,
 	}); err != nil {
 		log.Fatal(err)

@@ -1,0 +1,49 @@
+package widgets
+
+import (
+	"image/color"
+
+	"enssat.tv/monitoring/utils"
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+type VectorscopeWidget struct {
+	Widget
+	op         *ebiten.DrawImageOptions
+	scopeImage **ebiten.Image
+}
+
+func NewVectorscopeWidget(scopeImage **ebiten.Image) (*VectorscopeWidget, error) {
+	vectorScope := &VectorscopeWidget{
+		Widget: Widget{
+			Name:      "Vectorscope",
+			Height:    250,
+			Width:     250,
+			OffScreen: ebiten.NewImage(250, 250),
+		},
+		op:         &ebiten.DrawImageOptions{},
+		scopeImage: scopeImage,
+	}
+	return vectorScope, nil
+}
+
+func (w *VectorscopeWidget) Render(screen *ebiten.Image) {
+	w.RenderAt(screen, 0.0, 0.0)
+}
+
+func (w *VectorscopeWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
+	if w.scopeImage == nil {
+		return
+	}
+
+	w.OffScreen.Fill(color.Black)
+
+	x = utils.Clamp(x-float64(w.Width)/2, 0, float64(screen.Bounds().Dx()))
+	y = utils.Clamp(y-float64(w.Height)/2, 0, float64(screen.Bounds().Dy()))
+
+	w.OffScreen.DrawImage(*w.scopeImage, &ebiten.DrawImageOptions{})
+
+	w.op.GeoM.Reset()
+	w.op.GeoM.Translate(x, y)
+	screen.DrawImage(w.OffScreen, w.op)
+}
