@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"enssat.tv/monitoring/libs/ndi"
+	"enssat.tv/monitoring/scopes"
 	"enssat.tv/monitoring/services"
 	"enssat.tv/monitoring/utils"
 	"enssat.tv/monitoring/widgets"
@@ -35,10 +36,14 @@ type Game struct {
 	videoBufferChannel   chan ndi.VideoFrame
 	ndiCurrentVideoFrame *ndi.VideoFrame
 	ndiOutput            *ebiten.Image
+
+	// Scopes
+	vectorScopeImage **ebiten.Image
 }
 
 func (g *Game) Update() error {
 	*g.ndiCurrentVideoFrame = <-g.videoBufferChannel
+	*g.vectorScopeImage = scopes.GenerateVectorscope(g.ndiCurrentVideoFrame)
 	return nil
 }
 
@@ -98,9 +103,18 @@ func (g *Game) CreateObsClient() {
 }
 
 func main() {
+	// f, err := os.Create("./profile")
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// if err := pprof.StartCPUProfile(f); err != nil {
+	// 	log.Fatal(err)
+	// }
+
 	game := &Game{
 		obsClientP:           new(*goobs.Client),
 		ndiCurrentVideoFrame: new(ndi.VideoFrame),
+		vectorScopeImage:     new(*ebiten.Image),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService("google.fr", &services.ServiceOptions{
@@ -158,13 +172,18 @@ func main() {
 		firstFrame := <-game.videoBufferChannel
 		*game.ndiCurrentVideoFrame = firstFrame
 		game.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
-		game.vectoreScope, _ = widgets.NewVectorscopeWidget(game.ndiCurrentVideoFrame)
+		game.vectoreScope, _ = widgets.NewVectorscopeWidget(game.vectorScopeImage)
 	}
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(false)
 	ebiten.SetFullscreen(false)
+	// go func() {
+	// 	time.Sleep(2 * time.Second)
+	// 	pprof.StopCPUProfile()
+	// 	log.Fatal(ebiten.Termination)
+	// }()
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
 		GraphicsLibrary: ebiten.GraphicsLibraryAuto,

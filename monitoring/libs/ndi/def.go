@@ -103,7 +103,8 @@ type NDIVideoFrameV2 struct {
 
 type VideoFrame struct {
 	*NDIVideoFrameV2
-	Frame *[]uint8
+	Frame    *[]uint8
+	YUVFrame *[]uint8
 }
 
 func (s *NDISource) ToString() string {

@@ -145,11 +145,13 @@ func RecvSource(source NDISource) (frameChannel chan VideoFrame, err error) {
 			if frameType != FrameTypeVideo || pVideoData.LineStride == 0 || pVideoData.FourCC != FourCCTypeUyvy {
 				continue
 			}
-			frame := UYVYProgressiveToRGBAProgressive(pVideoData)
+			frame := UYVYProgressiveToRGBA(pVideoData)
+			yuvFrame := UYVYProgressive(pVideoData)
 			NDILibRecvFreeVideoV2(pReceiver, pVideoData)
 			bufferChannel <- VideoFrame{
 				NDIVideoFrameV2: pVideoData,
 				Frame:           frame,
+				YUVFrame:        yuvFrame,
 			}
 		}
 	}()
