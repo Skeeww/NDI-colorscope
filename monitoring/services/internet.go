@@ -34,9 +34,8 @@ func NewInternetService(endpoint string, opts *ServiceOptions) *InternetService 
 	}
 
 	if opts != nil && opts.SelfLaunch {
-		ticker := time.NewTicker(opts.RefreshRate)
-
 		go func() {
+			ticker := time.NewTicker(opts.RefreshRate)
 			defer ticker.Stop()
 
 			for {

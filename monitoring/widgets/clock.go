@@ -52,7 +52,7 @@ func (w *ClockWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
 	alpha := (math.Pi * 2.0) / 60.0
 	offset := -math.Pi / 2
 	currentTime := time.Now()
-	for i := 1; i < 60; i++ {
+	for i := 0; i < 60; i++ {
 		x := float64(w.OffScreen.Bounds().Dx()/2) + math.Cos(alpha*float64(i)+offset)*float64(radius)
 		y := float64(w.OffScreen.Bounds().Dy()/2) + math.Sin(alpha*float64(i)+offset)*float64(radius)
 		if currentTime.Second() > i {

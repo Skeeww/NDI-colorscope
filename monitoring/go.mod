@@ -7,6 +7,7 @@ require (
 	github.com/ebitengine/purego v0.8.2
 	github.com/hajimehoshi/ebiten/v2 v2.8.7
 	github.com/prometheus-community/pro-bing v0.6.1
+	golang.org/x/sys v0.31.0
 )
 
 require (
@@ -22,8 +23,7 @@ require (
 	github.com/mmcloughlin/profile v0.1.1 // indirect
 	github.com/nu7hatch/gouuid v0.0.0-20131221200532-179d4d0c4d8d // indirect
 	golang.org/x/image v0.25.0 // indirect
-	golang.org/x/net v0.37.0 // indirect
+	golang.org/x/net v0.38.0 // indirect
 	golang.org/x/sync v0.12.0 // indirect
-	golang.org/x/sys v0.31.0 // indirect
 	golang.org/x/text v0.23.0 // indirect
 )

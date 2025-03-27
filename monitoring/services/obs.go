@@ -38,7 +38,7 @@ func (s *ObsMultiService) GetStatus() ([]string, []uint) {
 }
 
 func (s *ObsMultiService) SetStatus(name string, status uint) {
-	idx := utils.FindIndex[string](s.ServicesName, name)
+	idx := utils.FindIndex(s.ServicesName, name)
 	if idx == -1 || idx >= len(s.ServicesStatus) {
 		return
 	}

@@ -107,8 +107,12 @@ type VideoFrame struct {
 	YUVFrame *[]uint8
 }
 
+func (s *NDISource) GetName() string {
+	return utils.CStringToGo(uintptr(unsafe.Pointer(s.Name)))
+}
+
 func (s *NDISource) ToString() string {
-	name := utils.CStringToGo(uintptr(unsafe.Pointer(s.Name)))
+	name := s.GetName()
 	url := utils.CStringToGo(uintptr(unsafe.Pointer(s.Url)))
 	return fmt.Sprintf("{name: %s, url: %s}", name, url)
 }

@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"log"
+	"os"
+	"runtime/pprof"
 	"time"
 
 	"enssat.tv/monitoring/libs/ndi"
@@ -47,18 +49,21 @@ func (g *Game) Update() error {
 
 func (g *Game) Draw(screen *ebiten.Image) {
 	// NDI
-	g.ndiOutput.Clear()
-	g.ndiOutput.WritePixels(*g.ndiCurrentVideoFrame.Frame)
-	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Reset()
-	op.GeoM.Scale(float64(screen.Bounds().Dx())/float64(g.ndiCurrentVideoFrame.XRes), float64(screen.Bounds().Dy())/float64(g.ndiCurrentVideoFrame.YRes))
-	screen.DrawImage(g.ndiOutput, op)
+	if g.ndiOutput != nil && g.ndiCurrentVideoFrame != nil {
+		g.ndiOutput.Clear()
+		g.ndiOutput.WritePixels(*g.ndiCurrentVideoFrame.Frame)
+		op := &ebiten.DrawImageOptions{}
+		op.GeoM.Reset()
+		op.GeoM.Scale(float64(screen.Bounds().Dx())/float64(g.ndiCurrentVideoFrame.XRes), float64(screen.Bounds().Dy())/float64(g.ndiCurrentVideoFrame.YRes))
+		screen.DrawImage(g.ndiOutput, op)
+		// Vectorscope
+		g.vectoreScope.RenderAt(screen, 0, 800)
+	}
 
 	// Widgets
 	g.clock.Render(screen)
 	g.status.RenderAt(screen, 600, 0)
 	g.bandwidthStats.RenderAt(screen, 750, 0)
-	g.vectoreScope.RenderAt(screen, 0, 800)
 
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
@@ -103,17 +108,17 @@ func (g *Game) CreateObsClient() {
 }
 
 func main() {
-	// f, err := os.Create("./profile")
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
-	// if err := pprof.StartCPUProfile(f); err != nil {
-	// 	log.Fatal(err)
-	// }
+	f, err := os.Create("./profile")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := pprof.StartCPUProfile(f); err != nil {
+		log.Fatal(err)
+	}
 
 	game := &Game{
 		obsClientP:           new(*goobs.Client),
-		ndiCurrentVideoFrame: new(ndi.VideoFrame),
+		ndiCurrentVideoFrame: nil,
 		vectorScopeImage:     new(*ebiten.Image),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
@@ -162,26 +167,33 @@ func main() {
 		}
 	}()
 
-	sources, err := ndi.ListSources(1000)
-	if err != nil {
-		panic(err)
-	}
-
-	for _, v := range sources {
-		game.videoBufferChannel, _ = ndi.RecvSource(*v)
-		firstFrame := <-game.videoBufferChannel
-		game.ndiCurrentVideoFrame = firstFrame
-		game.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
-		game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
-		if err != nil {
-			log.Fatal(err)
-		}
-	}
-
 	go func() {
+		for game.ndiCurrentVideoFrame == nil {
+			sources, err := ndi.ListSources(1000)
+			if err != nil {
+				panic(err)
+			}
+			for _, v := range sources {
+				fmt.Println(v.ToString())
+				if v.GetName() != "DESKTOP-OM3DO7I (OBS)" {
+					continue
+				}
+				game.videoBufferChannel, _ = ndi.RecvSource(*v)
+				firstFrame := <-game.videoBufferChannel
+				game.ndiCurrentVideoFrame = firstFrame
+				game.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
+				game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
+				if err != nil {
+					log.Fatal(err)
+				}
+			}
+		}
+		ticker := time.NewTicker(33 * time.Millisecond) // ~30FPS
+		defer ticker.Stop()
 		for {
 			game.ndiCurrentVideoFrame = <-game.videoBufferChannel
 			*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame)
+			<-ticker.C
 		}
 	}()
 
@@ -189,11 +201,11 @@ func main() {
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(false)
 	ebiten.SetFullscreen(true)
-	// go func() {
-	// 	time.Sleep(2 * time.Second)
-	// 	pprof.StopCPUProfile()
-	// 	log.Fatal(ebiten.Termination)
-	// }()
+	go func() {
+		time.Sleep(5 * time.Second)
+		pprof.StopCPUProfile()
+		log.Fatal(ebiten.Termination)
+	}()
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
 		SingleThread:    false,

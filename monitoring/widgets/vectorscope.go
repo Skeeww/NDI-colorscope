@@ -32,7 +32,7 @@ func (w *VectorscopeWidget) Render(screen *ebiten.Image) {
 }
 
 func (w *VectorscopeWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
-	if w.scopeImage == nil {
+	if w.scopeImage == nil || *w.scopeImage == nil {
 		return
 	}
 

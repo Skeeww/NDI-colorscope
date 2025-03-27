@@ -4,7 +4,6 @@ package ndi
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"os"
 	"unsafe"
@@ -93,7 +92,7 @@ func RecvSource(source NDISource) (frameChannel chan *VideoFrame, err error) {
 
 	ndiRecvCreateSettings := &NDIRecvCreateV3{
 		Source:           source,
-		ColorFormat:      RecvColorFormatFastest,
+		ColorFormat:      RecvColorFormatUyvyRgba,
 		Bandwidth:        RecvBandwidthHighest,
 		AllowVideoFields: true,
 		Name:             nil,
@@ -101,14 +100,13 @@ func RecvSource(source NDISource) (frameChannel chan *VideoFrame, err error) {
 
 	pReceiver := NDILibRecvCreateV3(uintptr(unsafe.Pointer(ndiRecvCreateSettings)))
 	pVideoData := new(NDIVideoFrameV2)
-	bufferChannel := make(chan *VideoFrame, 20)
+	bufferChannel := make(chan *VideoFrame, 100)
 
 	go func() {
 		for {
 			// Get a whole frame
 			frameType := NDILibRecvCaptureV3(pReceiver, pVideoData, nil, nil, 1000)
 			if frameType != FrameTypeVideo || pVideoData.LineStride == 0 || pVideoData.FourCC != FourCCTypeUyvy {
-				fmt.Println(frameType)
 				continue
 			}
 			frame := UYVYProgressiveToRGBA(pVideoData)
