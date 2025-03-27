@@ -2,6 +2,7 @@ package services
 
 import (
 	"log"
+	"runtime"
 	"time"
 
 	probing "github.com/prometheus-community/pro-bing"
@@ -16,6 +17,9 @@ type InternetService struct {
 
 func NewInternetService(endpoint string, opts *ServiceOptions) *InternetService {
 	conn, err := probing.NewPinger(endpoint)
+	if runtime.GOOS == "windows" {
+		conn.SetPrivileged(true)
+	}
 	conn.Count = 3
 	if err != nil {
 		log.Println("WARN:", err)
