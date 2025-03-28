@@ -2,9 +2,8 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"log"
-	"os"
-	"runtime/pprof"
 	"time"
 
 	"enssat.tv/monitoring/libs/ndi"
@@ -13,11 +12,25 @@ import (
 	"enssat.tv/monitoring/utils"
 	"enssat.tv/monitoring/widgets"
 	"github.com/andreykaipov/goobs"
+	"github.com/ebitengine/debugui"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 )
 
-type Game struct {
+type MonitorSettings struct {
+	Vsync       bool
+	Fullscreen  bool
+	ObsEndpoint string
+	NetEndpoint string
+}
+
+type Monitor struct {
+	// SETTINGS
+	settings MonitorSettings
+
+	// UI
+	ui debugui.DebugUI
+
 	// ASSETS
 	cursorAsset *utils.Asset
 
@@ -43,11 +56,34 @@ type Game struct {
 	vectorScopeImage **ebiten.Image
 }
 
-func (g *Game) Update() error {
+func (g *Monitor) Update() error {
+	// Settings UI
+	if err := g.ui.Update(func(ctx *debugui.Context) error {
+		ctx.Window("Settings", image.Rect(0, 0, 150, 250), func(layout debugui.ContainerLayout) {
+			ctx.Header("Rendering", true, func() {
+				if v := ctx.Checkbox(&g.settings.Vsync, "VSync"); v {
+					log.Println("VSync=", v)
+					ebiten.SetVsyncEnabled(g.settings.Vsync)
+				}
+				if v := ctx.Checkbox(&g.settings.Fullscreen, "Fullscreen"); v {
+					log.Println("Fullscreen=", v)
+					ebiten.SetFullscreen(g.settings.Fullscreen)
+				}
+			})
+			ctx.Header("OBS", true, func() {
+				ctx.Text("WS address")
+				ctx.TextField(&g.settings.ObsEndpoint)
+			})
+		})
+		return nil
+	}); err != nil {
+		log.Fatal(err)
+	}
+
 	return nil
 }
 
-func (g *Game) Draw(screen *ebiten.Image) {
+func (g *Monitor) Draw(screen *ebiten.Image) {
 	// NDI
 	if g.ndiOutput != nil && g.ndiCurrentVideoFrame != nil {
 		g.ndiOutput.Clear()
@@ -65,6 +101,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.status.RenderAt(screen, 600, 0)
 	g.bandwidthStats.RenderAt(screen, 750, 0)
 
+	// Settings UI
+	g.ui.Draw(screen)
+
 	// UI Cursor
 	cursorX, cursorY := ebiten.CursorPosition()
 	g.cursorAsset.SetPosition(float64(cursorX), float64(cursorY))
@@ -73,11 +112,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
 }
 
-func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
+func (g *Monitor) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
 	return 1920, 1080
 }
 
-func (g *Game) CreateObsClient() {
+func (g *Monitor) CreateObsClient() {
 	defer func() {
 		*g.obsClientP = nil
 		g.obsService.Monitor()
@@ -85,7 +124,7 @@ func (g *Game) CreateObsClient() {
 		go g.CreateObsClient()
 	}()
 
-	client, err := goobs.New("127.0.0.1:4455")
+	client, err := goobs.New(g.settings.ObsEndpoint)
 	if err != nil {
 		log.Println("WARN:", err)
 		return
@@ -108,21 +147,27 @@ func (g *Game) CreateObsClient() {
 }
 
 func main() {
-	f, err := os.Create("./profile")
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := pprof.StartCPUProfile(f); err != nil {
-		log.Fatal(err)
-	}
+	// f, err := os.Create("./profile")
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// if err := pprof.StartCPUProfile(f); err != nil {
+	// 	log.Fatal(err)
+	// }
 
-	game := &Game{
+	game := &Monitor{
+		settings: MonitorSettings{
+			Vsync:       false,
+			Fullscreen:  false,
+			ObsEndpoint: "127.0.0.1:4455",
+			NetEndpoint: "google.fr",
+		},
 		obsClientP:           new(*goobs.Client),
 		ndiCurrentVideoFrame: nil,
 		vectorScopeImage:     new(*ebiten.Image),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
-	game.netService = services.NewInternetService("google.fr", &services.ServiceOptions{
+	game.netService = services.NewInternetService(game.settings.NetEndpoint, &services.ServiceOptions{
 		SelfLaunch:  true,
 		RefreshRate: 5 * time.Second,
 	})
@@ -199,13 +244,13 @@ func main() {
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
-	ebiten.SetVsyncEnabled(false)
-	ebiten.SetFullscreen(true)
-	go func() {
-		time.Sleep(5 * time.Second)
-		pprof.StopCPUProfile()
-		log.Fatal(ebiten.Termination)
-	}()
+	ebiten.SetVsyncEnabled(game.settings.Vsync)
+	ebiten.SetFullscreen(game.settings.Fullscreen)
+	// go func() {
+	// 	time.Sleep(5 * time.Second)
+	// 	pprof.StopCPUProfile()
+	// 	log.Fatal(ebiten.Termination)
+	// }()
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
 		SingleThread:    false,
