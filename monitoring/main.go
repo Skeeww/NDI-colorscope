@@ -5,6 +5,7 @@ import (
 	"image"
 	"log"
 	"math"
+	"runtime"
 	"time"
 
 	"enssat.tv/monitoring/libs/ndi"
@@ -63,7 +64,7 @@ func (g *Monitor) Update() error {
 
 	// Settings UI
 	if err := g.ui.Update(func(ctx *debugui.Context) error {
-		ctx.Window("Settings", image.Rect(0, 0, 150, 250), func(layout debugui.ContainerLayout) {
+		ctx.Window("Settings", image.Rect(0, 0, 250, 350), func(layout debugui.ContainerLayout) {
 			ctx.Header("Rendering", true, func() {
 				if v := ctx.Checkbox(&g.settings.Vsync, "VSync"); v {
 					log.Println("VSync=", v)
@@ -155,6 +156,8 @@ func (g *Monitor) CreateObsClient() {
 }
 
 func main() {
+	fmt.Println("Max procs", runtime.NumCPU())
+	runtime.GOMAXPROCS(runtime.NumCPU())
 	// f, err := os.Create("./profile")
 	// if err != nil {
 	// 	log.Fatal(err)
