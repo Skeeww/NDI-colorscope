@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"log"
+	"math"
 	"time"
 
 	"enssat.tv/monitoring/libs/ndi"
@@ -18,10 +19,11 @@ import (
 )
 
 type MonitorSettings struct {
-	Vsync       bool
-	Fullscreen  bool
-	ObsEndpoint string
-	NetEndpoint string
+	Vsync                  bool
+	Fullscreen             bool
+	ObsEndpoint            string
+	NetEndpoint            string
+	VectorscopeRefreshRate int
 }
 
 type Monitor struct {
@@ -57,6 +59,8 @@ type Monitor struct {
 }
 
 func (g *Monitor) Update() error {
+	g.ndiCurrentVideoFrame = <-g.videoBufferChannel
+
 	// Settings UI
 	if err := g.ui.Update(func(ctx *debugui.Context) error {
 		ctx.Window("Settings", image.Rect(0, 0, 150, 250), func(layout debugui.ContainerLayout) {
@@ -73,6 +77,10 @@ func (g *Monitor) Update() error {
 			ctx.Header("OBS", true, func() {
 				ctx.Text("WS address")
 				ctx.TextField(&g.settings.ObsEndpoint)
+			})
+			ctx.Header("Vectorscope", true, func() {
+				ctx.Text("Refreshrate")
+				ctx.Slider(&g.settings.VectorscopeRefreshRate, 10, 60, 1)
 			})
 		})
 		return nil
@@ -157,10 +165,11 @@ func main() {
 
 	game := &Monitor{
 		settings: MonitorSettings{
-			Vsync:       false,
-			Fullscreen:  false,
-			ObsEndpoint: "127.0.0.1:4455",
-			NetEndpoint: "google.fr",
+			Vsync:                  false,
+			Fullscreen:             false,
+			ObsEndpoint:            "127.0.0.1:4455",
+			NetEndpoint:            "google.fr",
+			VectorscopeRefreshRate: 24,
 		},
 		obsClientP:           new(*goobs.Client),
 		ndiCurrentVideoFrame: nil,
@@ -220,7 +229,7 @@ func main() {
 			}
 			for _, v := range sources {
 				fmt.Println(v.ToString())
-				if v.GetName() != "DESKTOP-OM3DO7I (OBS)" {
+				if v.GetName() != "SKEWARCH (OBS)" {
 					continue
 				}
 				game.videoBufferChannel, _ = ndi.RecvSource(*v)
@@ -233,12 +242,10 @@ func main() {
 				}
 			}
 		}
-		ticker := time.NewTicker(33 * time.Millisecond) // ~30FPS
-		defer ticker.Stop()
+
 		for {
-			game.ndiCurrentVideoFrame = <-game.videoBufferChannel
 			*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame)
-			<-ticker.C
+			time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.VectorscopeRefreshRate))) * time.Millisecond)
 		}
 	}()
 
