@@ -50,6 +50,7 @@ type Monitor struct {
 	obsClientP **goobs.Client
 
 	// NDI
+	ndiSources           []*ndi.NDISource
 	videoBufferChannel   chan *ndi.VideoFrame
 	ndiCurrentVideoFrame *ndi.VideoFrame
 	ndiOutput            *ebiten.Image
@@ -82,6 +83,12 @@ func (g *Monitor) Update() error {
 			ctx.Header("OBS", true, func() {
 				ctx.Text("WS address")
 				ctx.TextField(&g.settings.ObsEndpoint)
+			})
+			ctx.Header("NDI", true, func() {
+				ctx.Text("Available sources")
+				for _, source := range g.ndiSources {
+					ctx.Checkbox(new(bool), source.GetName())
+				}
 			})
 			ctx.Header("Vectorscope", true, func() {
 				ctx.Text("Refreshrate")
@@ -222,42 +229,43 @@ func main() {
 	}
 
 	ndiHandler, err := ndi.LoadNDI()
-	if err != nil {
-		panic(err)
-	}
-	defer func() {
-		if err := ndi.UnloadNDI(ndiHandler); err != nil {
-			panic(err)
-		}
-	}()
-
-	go func() {
-		for game.ndiCurrentVideoFrame == nil {
-			sources, err := ndi.ListSources(1000)
-			if err != nil {
+	if err == nil {
+		defer func() {
+			if err := ndi.UnloadNDI(ndiHandler); err != nil {
 				panic(err)
 			}
-			for _, v := range sources {
-				fmt.Println(v.ToString())
-				if v.GetName() != "POP-OS (OBS)" {
-					continue
-				}
-				game.videoBufferChannel, _ = ndi.RecvSource(*v)
-				firstFrame := <-game.videoBufferChannel
-				game.ndiCurrentVideoFrame = firstFrame
-				game.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
-				game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
+		}()
+
+		go func() {
+			for game.ndiCurrentVideoFrame == nil {
+				game.ndiSources, err = ndi.ListSources(1000)
 				if err != nil {
-					log.Fatal(err)
+					panic(err)
+				}
+				for _, v := range game.ndiSources {
+					fmt.Println(v.ToString())
+					if v.GetName() != "POP-OS (OBS)" {
+						continue
+					}
+					game.videoBufferChannel, _ = ndi.RecvSource(*v)
+					firstFrame := <-game.videoBufferChannel
+					game.ndiCurrentVideoFrame = firstFrame
+					game.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
+					game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
+					if err != nil {
+						log.Fatal(err)
+					}
 				}
 			}
-		}
 
-		for {
-			*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame)
-			time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.VectorscopeRefreshRate))) * time.Millisecond)
-		}
-	}()
+			for {
+				*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame)
+				time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.VectorscopeRefreshRate))) * time.Millisecond)
+			}
+		}()
+	} else {
+		log.Println("Could not load libndi.so:", err)
+	}
 
 	ebiten.SetWindowSize(640*16/9, 640)
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
