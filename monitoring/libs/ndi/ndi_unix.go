@@ -9,7 +9,7 @@ import (
 )
 
 func GetNDILibraryHandler() (handler uintptr, err error) {
-	return purego.Dlopen("/usr/lib/libndi.so", purego.RTLD_NOW|purego.RTLD_GLOBAL)
+	return purego.Dlopen("/usr/local/lib/libndi.so", purego.RTLD_NOW|purego.RTLD_GLOBAL)
 }
 
 func UnloadNDI(ndiHandler uintptr) error {

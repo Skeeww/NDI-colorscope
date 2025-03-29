@@ -5,7 +5,6 @@ import (
 	"image"
 	"log"
 	"math"
-	"runtime"
 	"time"
 
 	"enssat.tv/monitoring/libs/ndi"
@@ -60,7 +59,12 @@ type Monitor struct {
 }
 
 func (g *Monitor) Update() error {
-	g.ndiCurrentVideoFrame = <-g.videoBufferChannel
+	select {
+	case frame := <-g.videoBufferChannel:
+		g.ndiCurrentVideoFrame = frame
+	default:
+		break
+	}
 
 	// Settings UI
 	if err := g.ui.Update(func(ctx *debugui.Context) error {
@@ -156,8 +160,6 @@ func (g *Monitor) CreateObsClient() {
 }
 
 func main() {
-	fmt.Println("Max procs", runtime.NumCPU())
-	runtime.GOMAXPROCS(runtime.NumCPU())
 	// f, err := os.Create("./profile")
 	// if err != nil {
 	// 	log.Fatal(err)
@@ -232,7 +234,7 @@ func main() {
 			}
 			for _, v := range sources {
 				fmt.Println(v.ToString())
-				if v.GetName() != "SKEWARCH (OBS)" {
+				if v.GetName() != "POP-OS (OBS)" {
 					continue
 				}
 				game.videoBufferChannel, _ = ndi.RecvSource(*v)
@@ -257,13 +259,11 @@ func main() {
 	ebiten.SetVsyncEnabled(game.settings.Vsync)
 	ebiten.SetFullscreen(game.settings.Fullscreen)
 	// go func() {
-	// 	time.Sleep(5 * time.Second)
+	// 	time.Sleep(30 * time.Second)
 	// 	pprof.StopCPUProfile()
 	// 	log.Fatal(ebiten.Termination)
 	// }()
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
-		DisableHiDPI:    false,
-		SingleThread:    false,
 		GraphicsLibrary: ebiten.GraphicsLibraryAuto,
 	}); err != nil {
 		log.Fatal(err)
