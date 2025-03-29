@@ -8,6 +8,7 @@ Outil de surveillance pour anticiper et intervenir sur d'éventuelles défaillan
 
 -   **Prévisualisation en direct** : Affiche un flux NDI en direct.
 -   **Vectorscope** : Affiche un vecteurscope en temps réel pour analyser la chrominance de l'image.
+-   **Waveform** : Affiche un waveform en temps réel pour analyser la luminance de l'image.
 -   **Healthcheck** : Affiche des indicateurs permettant d'identifier des problèmes de diffusion sur OBS.
 -   **Horloge** : Affiche une horloge en temps réel.
 -   **Statistiques** : Affiche des statistiques sur la diffusion.

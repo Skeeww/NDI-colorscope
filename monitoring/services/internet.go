@@ -71,6 +71,4 @@ func (s *InternetService) Monitor() {
 	stats := s.Pinger.Statistics()
 	s.Ping = stats.AvgRtt.Milliseconds()
 	s.IsOnline = true
-
-	log.Println("ping avg", s.Ping, "ms")
 }

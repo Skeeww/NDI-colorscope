@@ -8,27 +8,37 @@ import (
 )
 
 const (
-	vectorScopeWidth  = 250
+	vectoreScopeWidth = 250
 	vectorScopeHeight = 250
 )
 
-var l, u, v uint8
-var x, y int
+type VectorscopeOptions struct {
+	Downsampling int
+}
 
-func GenerateVectorscope(frame *ndi.VideoFrame) *ebiten.Image {
-	vectorScopeImage := ebiten.NewImage(vectorScopeWidth, vectorScopeHeight)
+func GenerateVectorscope(frame *ndi.VideoFrame, opts *VectorscopeOptions) *ebiten.Image {
+	if opts == nil {
+		opts = &VectorscopeOptions{
+			Downsampling: 1,
+		}
+	}
+
+	var _, u, v uint8
+	var x, y int
+
+	vectorScopeImage := ebiten.NewImage(vectoreScopeWidth, vectorScopeHeight)
 	iterations := int(frame.XRes * frame.YRes)
 
-	for i := 0; i < iterations; i += 3 {
-		l = (*frame.YUVFrame)[i]
-		u = (*frame.YUVFrame)[i+1]
-		v = (*frame.YUVFrame)[i+2]
+	for i := 0; i < iterations; i += opts.Downsampling {
+		_ = (*frame.YUVFrame)[i*3]
+		u = (*frame.YUVFrame)[(i*3)+1]
+		v = (*frame.YUVFrame)[(i*3)+2]
 
-		x = int(float32(u) / 255.0 * vectorScopeWidth)
-		y = int(float32(v) / 255.0 * vectorScopeHeight)
+		x = int(float32(u) / 255.0 * vectoreScopeWidth)
+		y = vectorScopeHeight - 1 - int(float32(v)/255.0*vectorScopeHeight)
 
 		vectorScopeImage.Set(x, y, color.YCbCr{
-			Y:  128,
+			Y:  255,
 			Cb: u,
 			Cr: v,
 		})

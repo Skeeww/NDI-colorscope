@@ -20,11 +20,14 @@ import (
 )
 
 type MonitorSettings struct {
-	Vsync                  bool
-	Fullscreen             bool
-	ObsEndpoint            string
-	NetEndpoint            string
-	VectorscopeRefreshRate int
+	Vsync                 bool
+	Fullscreen            bool
+	ObsEndpoint           string
+	NetEndpoint           string
+	ScopeRefreshRate      int
+	VectorscopeDownsample int
+	WaveformRefreshRate   int
+	WaveformDownsample    int
 }
 
 type Monitor struct {
@@ -42,6 +45,10 @@ type Monitor struct {
 	status         widgets.Widgeter
 	bandwidthStats widgets.Widgeter
 	vectoreScope   widgets.Widgeter
+	waveformAll    widgets.Widgeter
+	waveformR      widgets.Widgeter
+	waveformG      widgets.Widgeter
+	waveformB      widgets.Widgeter
 
 	// SERVICES
 	obsService services.Servicer
@@ -59,6 +66,10 @@ type Monitor struct {
 
 	// Scopes
 	vectorScopeImage **ebiten.Image
+	waveformAllImage **ebiten.Image
+	waveformRImage   **ebiten.Image
+	waveformGImage   **ebiten.Image
+	waveformBImage   **ebiten.Image
 }
 
 func (g *Monitor) Update() error {
@@ -111,9 +122,13 @@ func (g *Monitor) Update() error {
 					}
 				}
 			})
-			ctx.Header("Vectorscope", true, func() {
+			ctx.Header("Scopes", true, func() {
 				ctx.Text("Refreshrate")
-				ctx.Slider(&g.settings.VectorscopeRefreshRate, 10, 60, 1)
+				ctx.Slider(&g.settings.ScopeRefreshRate, 10, 60, 1)
+				ctx.Text("Vectorscope Downsample")
+				ctx.Slider(&g.settings.VectorscopeDownsample, 1, 64, 3)
+				ctx.Text("Waveforme Downsample")
+				ctx.Slider(&g.settings.WaveformDownsample, 1, 64, 3)
 			})
 			ctx.Header("Actions", true, func() {
 				if ctx.Button("Quitter") {
@@ -139,7 +154,12 @@ func (g *Monitor) Draw(screen *ebiten.Image) {
 		op.GeoM.Scale(float64(screen.Bounds().Dx())/float64(g.ndiCurrentVideoFrame.XRes), float64(screen.Bounds().Dy())/float64(g.ndiCurrentVideoFrame.YRes))
 		screen.DrawImage(g.ndiOutput, op)
 		// Vectorscope
-		g.vectoreScope.RenderAt(screen, 0, 800)
+		g.vectoreScope.RenderAt(screen, 0, 1080-325)
+		// Waveform
+		g.waveformAll.RenderAt(screen, 225, 1080-125)
+		g.waveformR.RenderAt(screen, 225+450, 1080-125)
+		g.waveformG.RenderAt(screen, 225+(450*2), 1080-125)
+		g.waveformB.RenderAt(screen, 225+(450*3), 1080-125)
 	}
 
 	// Widgets
@@ -215,15 +235,22 @@ func main() {
 
 	game := &Monitor{
 		settings: MonitorSettings{
-			Vsync:                  false,
-			Fullscreen:             false,
-			ObsEndpoint:            "127.0.0.1:4455",
-			NetEndpoint:            "google.fr",
-			VectorscopeRefreshRate: 24,
+			Vsync:                 false,
+			Fullscreen:            false,
+			ObsEndpoint:           "127.0.0.1:4455",
+			NetEndpoint:           "google.fr",
+			ScopeRefreshRate:      30,
+			VectorscopeDownsample: 27,
+			WaveformRefreshRate:   30,
+			WaveformDownsample:    27,
 		},
 		obsClientP:           new(*goobs.Client),
 		ndiCurrentVideoFrame: nil,
 		vectorScopeImage:     new(*ebiten.Image),
+		waveformAllImage:     new(*ebiten.Image),
+		waveformRImage:       new(*ebiten.Image),
+		waveformGImage:       new(*ebiten.Image),
+		waveformBImage:       new(*ebiten.Image),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService(game.settings.NetEndpoint, &services.ServiceOptions{
@@ -276,14 +303,48 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		game.waveformAll, err = widgets.NewWaveformWidget(game.waveformAllImage)
+		if err != nil {
+			log.Fatal(err)
+		}
+		game.waveformR, err = widgets.NewWaveformWidget(game.waveformRImage)
+		if err != nil {
+			log.Fatal(err)
+		}
+		game.waveformG, err = widgets.NewWaveformWidget(game.waveformGImage)
+		if err != nil {
+			log.Fatal(err)
+		}
+		game.waveformB, err = widgets.NewWaveformWidget(game.waveformBImage)
+		if err != nil {
+			log.Fatal(err)
+		}
 
 		go func() {
 			for {
 				if game.ndiCurrentVideoFrame == nil {
 					continue
 				}
-				*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame)
-				time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.VectorscopeRefreshRate))) * time.Millisecond)
+				*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame, &scopes.VectorscopeOptions{
+					Downsampling: game.settings.VectorscopeDownsample,
+				})
+				*game.waveformAllImage = scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+					Downsampling: game.settings.WaveformDownsample,
+					Color:        scopes.ColorAll,
+				})
+				*game.waveformRImage = scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+					Downsampling: game.settings.WaveformDownsample,
+					Color:        scopes.ColorRed,
+				})
+				*game.waveformGImage = scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+					Downsampling: game.settings.WaveformDownsample,
+					Color:        scopes.ColorGreen,
+				})
+				*game.waveformBImage = scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+					Downsampling: game.settings.WaveformDownsample,
+					Color:        scopes.ColorBlue,
+				})
+				time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.ScopeRefreshRate))) * time.Millisecond)
 			}
 		}()
 	} else {

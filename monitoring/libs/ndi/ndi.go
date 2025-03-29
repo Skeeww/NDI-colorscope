@@ -65,7 +65,6 @@ func ListSources(timeout uint32) ([]*NDISource, error) {
 	}
 
 	if !NDILibFindWaitForSources(ndiFindInstance, timeout) {
-		logger.Println("no new sources found")
 		return sources, nil
 	}
 
