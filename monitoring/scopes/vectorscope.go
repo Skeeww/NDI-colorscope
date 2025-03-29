@@ -1,6 +1,7 @@
 package scopes
 
 import (
+	"image"
 	"image/color"
 
 	"enssat.tv/monitoring/libs/ndi"
@@ -26,7 +27,9 @@ func GenerateVectorscope(frame *ndi.VideoFrame, opts *VectorscopeOptions) *ebite
 	var _, u, v uint8
 	var x, y int
 
-	vectorScopeImage := ebiten.NewImage(vectoreScopeWidth, vectorScopeHeight)
+	vectorScopeImage := ebiten.NewImageWithOptions(image.Rect(0, 0, vectoreScopeWidth, vectorScopeHeight), &ebiten.NewImageOptions{
+		Unmanaged: true,
+	})
 	iterations := int(frame.XRes * frame.YRes)
 
 	for i := 0; i < iterations; i += opts.Downsampling {

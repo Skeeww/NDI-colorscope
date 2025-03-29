@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"image"
 	"image/color"
 
 	"enssat.tv/monitoring/utils"
@@ -16,10 +17,12 @@ type VectorscopeWidget struct {
 func NewVectorscopeWidget(scopeImage **ebiten.Image) (*VectorscopeWidget, error) {
 	vectorScope := &VectorscopeWidget{
 		Widget: Widget{
-			Name:      "Vectorscope",
-			Height:    250,
-			Width:     250,
-			OffScreen: ebiten.NewImage(250, 250),
+			Name:   "Vectorscope",
+			Height: 250,
+			Width:  250,
+			OffScreen: ebiten.NewImageWithOptions(image.Rect(0, 0, 250, 250), &ebiten.NewImageOptions{
+				Unmanaged: true,
+			}),
 		},
 		op:         &ebiten.DrawImageOptions{},
 		scopeImage: scopeImage,

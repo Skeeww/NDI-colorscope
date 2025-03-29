@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"math"
 	"time"
@@ -26,11 +27,13 @@ func NewClockWidget() (*ClockWidget, error) {
 
 	return &ClockWidget{
 		Widget: Widget{
-			Name:      "Clock",
-			Height:    400,
-			Width:     400,
-			OffScreen: ebiten.NewImage(400, 400),
-			Font:      font,
+			Name:   "Clock",
+			Height: 400,
+			Width:  400,
+			OffScreen: ebiten.NewImageWithOptions(image.Rect(0, 0, 400, 400), &ebiten.NewImageOptions{
+				Unmanaged: true,
+			}),
+			Font: font,
 		},
 		hourFont: &text.GoTextFace{
 			Source: font,

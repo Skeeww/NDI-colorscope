@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"image"
 	"image/color"
 
 	"enssat.tv/monitoring/assets"
@@ -30,11 +31,13 @@ func NewStatusWidget(services []services.Servicer) (*StatusWidget, error) {
 
 	return &StatusWidget{
 		Widget: Widget{
-			Name:      "Status",
-			Height:    250,
-			Width:     200,
-			OffScreen: ebiten.NewImage(200, 250),
-			Font:      fontRegular,
+			Name:   "Status",
+			Height: 250,
+			Width:  200,
+			OffScreen: ebiten.NewImageWithOptions(image.Rect(0, 0, 200, 250), &ebiten.NewImageOptions{
+				Unmanaged: true,
+			}),
+			Font: fontRegular,
 		},
 		fontRegular: fontRegular,
 		fontBold:    fontBold,

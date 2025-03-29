@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"image"
 	"image/color"
 	"math"
 	"strconv"
@@ -33,11 +34,13 @@ func NewStatisticWidget(title string, value *float64) (*StatisticWidget, error) 
 
 	return &StatisticWidget{
 		Widget: Widget{
-			Name:      "Statistic",
-			Height:    200,
-			Width:     250,
-			OffScreen: ebiten.NewImage(250, 200),
-			Font:      fontRegular,
+			Name:   "Statistic",
+			Height: 200,
+			Width:  250,
+			OffScreen: ebiten.NewImageWithOptions(image.Rect(0, 0, 250, 200), &ebiten.NewImageOptions{
+				Unmanaged: true,
+			}),
+			Font: fontRegular,
 		},
 		fontRegular: fontRegular,
 		fontBold:    fontBold,

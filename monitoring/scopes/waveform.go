@@ -1,6 +1,7 @@
 package scopes
 
 import (
+	"image"
 	"image/color"
 
 	"enssat.tv/monitoring/libs/ndi"
@@ -35,7 +36,9 @@ func GenerateWaveform(frame *ndi.VideoFrame, opts *WaveformOptions) *ebiten.Imag
 	var l, u, v, r, g, b uint8
 	var x, y int
 
-	waveformImage := ebiten.NewImage(waveformWidth, waveformHeight)
+	waveformImage := ebiten.NewImageWithOptions(image.Rect(0, 0, waveformWidth, waveformHeight), &ebiten.NewImageOptions{
+		Unmanaged: true,
+	})
 	ratioW := float32(waveformWidth) / float32(frame.XRes)
 	iterations := int(frame.XRes * frame.YRes)
 

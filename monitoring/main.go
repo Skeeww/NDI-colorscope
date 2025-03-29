@@ -114,7 +114,9 @@ func (g *Monitor) Update() error {
 						g.videoBufferChannel, _ = ndi.RecvSource(*g.ndiSelectedSource)
 						firstFrame := <-g.videoBufferChannel
 						g.ndiCurrentVideoFrame = firstFrame
-						g.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
+						g.ndiOutput = ebiten.NewImageWithOptions(image.Rect(0, 0, int(firstFrame.XRes), int(firstFrame.YRes)), &ebiten.NewImageOptions{
+							Unmanaged: true,
+						})
 					} else {
 						if isSelected {
 							g.ndiSelectedSource = nil
@@ -244,13 +246,12 @@ func main() {
 			WaveformRefreshRate:   30,
 			WaveformDownsample:    27,
 		},
-		obsClientP:           new(*goobs.Client),
-		ndiCurrentVideoFrame: nil,
-		vectorScopeImage:     new(*ebiten.Image),
-		waveformAllImage:     new(*ebiten.Image),
-		waveformRImage:       new(*ebiten.Image),
-		waveformGImage:       new(*ebiten.Image),
-		waveformBImage:       new(*ebiten.Image),
+		obsClientP:       new(*goobs.Client),
+		vectorScopeImage: new(*ebiten.Image),
+		waveformAllImage: new(*ebiten.Image),
+		waveformRImage:   new(*ebiten.Image),
+		waveformGImage:   new(*ebiten.Image),
+		waveformBImage:   new(*ebiten.Image),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService(game.settings.NetEndpoint, &services.ServiceOptions{
@@ -356,7 +357,7 @@ func main() {
 	ebiten.SetVsyncEnabled(game.settings.Vsync)
 	ebiten.SetFullscreen(game.settings.Fullscreen)
 	// go func() {
-	// 	time.Sleep(30 * time.Second)
+	// 	time.Sleep(10 * time.Second)
 	// 	pprof.StopCPUProfile()
 	// 	log.Fatal(ebiten.Termination)
 	// }()

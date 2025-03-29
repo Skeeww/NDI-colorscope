@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"image"
 	"image/color"
 
 	"enssat.tv/monitoring/utils"
@@ -16,10 +17,12 @@ type WaveformWidget struct {
 func NewWaveformWidget(waveformImage **ebiten.Image) (*WaveformWidget, error) {
 	waveform := &WaveformWidget{
 		Widget: Widget{
-			Name:      "Waveform",
-			Height:    250,
-			Width:     450,
-			OffScreen: ebiten.NewImage(450, 250),
+			Name:   "Waveform",
+			Height: 250,
+			Width:  450,
+			OffScreen: ebiten.NewImageWithOptions(image.Rect(0, 0, 450, 250), &ebiten.NewImageOptions{
+				Unmanaged: true,
+			}),
 		},
 		op:            &ebiten.DrawImageOptions{},
 		waveformImage: waveformImage,
