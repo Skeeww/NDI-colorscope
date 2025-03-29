@@ -6,6 +6,7 @@ import (
 	"math"
 	"time"
 
+	"enssat.tv/monitoring/assets"
 	"enssat.tv/monitoring/utils"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -18,7 +19,7 @@ type ClockWidget struct {
 }
 
 func NewClockWidget() (*ClockWidget, error) {
-	font, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-ExtraBold.ttf")
+	font, err := utils.LoadFont(assets.JetBrainsMonoExtraBold)
 	if err != nil {
 		return nil, err
 	}

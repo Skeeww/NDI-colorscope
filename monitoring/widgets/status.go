@@ -3,6 +3,7 @@ package widgets
 import (
 	"image/color"
 
+	"enssat.tv/monitoring/assets"
 	"enssat.tv/monitoring/services"
 	"enssat.tv/monitoring/ui"
 	"enssat.tv/monitoring/utils"
@@ -18,11 +19,11 @@ type StatusWidget struct {
 }
 
 func NewStatusWidget(services []services.Servicer) (*StatusWidget, error) {
-	fontRegular, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-Regular.ttf")
+	fontRegular, err := utils.LoadFont(assets.JetBrainsMonoRegular)
 	if err != nil {
 		return nil, err
 	}
-	fontBold, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-ExtraBold.ttf")
+	fontBold, err := utils.LoadFont(assets.JetBrainsMonoExtraBold)
 	if err != nil {
 		return nil, err
 	}

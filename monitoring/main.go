@@ -7,6 +7,7 @@ import (
 	"math"
 	"time"
 
+	"enssat.tv/monitoring/assets"
 	"enssat.tv/monitoring/libs/ndi"
 	"enssat.tv/monitoring/scopes"
 	"enssat.tv/monitoring/services"
@@ -51,6 +52,7 @@ type Monitor struct {
 
 	// NDI
 	ndiSources           []*ndi.NDISource
+	ndiSelectedSource    *ndi.NDISource
 	videoBufferChannel   chan *ndi.VideoFrame
 	ndiCurrentVideoFrame *ndi.VideoFrame
 	ndiOutput            *ebiten.Image
@@ -86,8 +88,27 @@ func (g *Monitor) Update() error {
 			})
 			ctx.Header("NDI", true, func() {
 				ctx.Text("Available sources")
+				var selectedSourceName string
+				if g.ndiSelectedSource != nil {
+					selectedSourceName = g.ndiSelectedSource.GetName()
+				}
 				for _, source := range g.ndiSources {
-					ctx.Checkbox(new(bool), source.GetName())
+					sourceName := source.GetName()
+					isSelected := false
+					if selectedSourceName == sourceName {
+						isSelected = true
+					}
+					if ctx.Checkbox(&isSelected, source.GetName()) {
+						g.ndiSelectedSource = source
+						g.videoBufferChannel, _ = ndi.RecvSource(*g.ndiSelectedSource)
+						firstFrame := <-g.videoBufferChannel
+						g.ndiCurrentVideoFrame = firstFrame
+						g.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
+					} else {
+						if isSelected {
+							g.ndiSelectedSource = nil
+						}
+					}
 				}
 			})
 			ctx.Header("Vectorscope", true, func() {
@@ -171,6 +192,18 @@ func (g *Monitor) CreateObsClient() {
 	}
 }
 
+func (g *Monitor) FetchNDISources() {
+	for {
+		sources, err := ndi.ListSources(1000)
+		if err != nil {
+			continue
+		}
+
+		g.ndiSources = sources
+		time.Sleep(5 * time.Second)
+	}
+}
+
 func main() {
 	// f, err := os.Create("./profile")
 	// if err != nil {
@@ -202,7 +235,7 @@ func main() {
 	go game.CreateObsClient()
 
 	// Load cursorAsset
-	cursorAsset, err := utils.NewAssetFromPath("./assets/cursor-idle.png")
+	cursorAsset, err := utils.NewAsset(assets.CursorImage)
 	if err != nil {
 		ebiten.SetCursorMode(ebiten.CursorModeVisible)
 		fmt.Println("WARN: Cursor asset could not be loaded,", err)
@@ -236,29 +269,19 @@ func main() {
 			}
 		}()
 
-		go func() {
-			for game.ndiCurrentVideoFrame == nil {
-				game.ndiSources, err = ndi.ListSources(1000)
-				if err != nil {
-					panic(err)
-				}
-				for _, v := range game.ndiSources {
-					fmt.Println(v.ToString())
-					if v.GetName() != "POP-OS (OBS)" {
-						continue
-					}
-					game.videoBufferChannel, _ = ndi.RecvSource(*v)
-					firstFrame := <-game.videoBufferChannel
-					game.ndiCurrentVideoFrame = firstFrame
-					game.ndiOutput = ebiten.NewImage(int(firstFrame.XRes), int(firstFrame.YRes))
-					game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
-					if err != nil {
-						log.Fatal(err)
-					}
-				}
-			}
+		// Handle NDI Sources
+		go game.FetchNDISources()
 
+		game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		go func() {
 			for {
+				if game.ndiCurrentVideoFrame == nil {
+					continue
+				}
 				*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame)
 				time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.VectorscopeRefreshRate))) * time.Millisecond)
 			}

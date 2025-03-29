@@ -7,8 +7,8 @@ type Asset struct {
 	Options *ebiten.DrawImageOptions
 }
 
-func NewAssetFromPath(path string) (*Asset, error) {
-	image, err := LoadImageAsset(path)
+func NewAsset(buffer []byte) (*Asset, error) {
+	image, err := LoadImage(buffer)
 	if err != nil {
 		return nil, err
 	}

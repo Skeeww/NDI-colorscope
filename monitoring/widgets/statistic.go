@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 
+	"enssat.tv/monitoring/assets"
 	"enssat.tv/monitoring/ui"
 	"enssat.tv/monitoring/utils"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -21,11 +22,11 @@ type StatisticWidget struct {
 }
 
 func NewStatisticWidget(title string, value *float64) (*StatisticWidget, error) {
-	fontRegular, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-Regular.ttf")
+	fontRegular, err := utils.LoadFont(assets.JetBrainsMonoRegular)
 	if err != nil {
 		return nil, err
 	}
-	fontBold, err := utils.LoadFontAsset("./assets/fonts/JetBrainsMono-ExtraBold.ttf")
+	fontBold, err := utils.LoadFont(assets.JetBrainsMonoExtraBold)
 	if err != nil {
 		return nil, err
 	}

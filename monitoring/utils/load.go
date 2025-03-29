@@ -1,20 +1,15 @@
 package utils
 
 import (
+	"bytes"
 	"image"
-	"os"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
-func LoadImageAsset(path string) (*ebiten.Image, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-
-	img, _, err := image.Decode(file)
+func LoadImage(buffer []byte) (*ebiten.Image, error) {
+	img, _, err := image.Decode(bytes.NewReader(buffer))
 	if err != nil {
 		return nil, err
 	}
@@ -22,13 +17,8 @@ func LoadImageAsset(path string) (*ebiten.Image, error) {
 	return ebiten.NewImageFromImage(img), nil
 }
 
-func LoadFontAsset(path string) (*text.GoTextFaceSource, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-
-	face, err := text.NewGoTextFaceSource(file)
+func LoadFont(buffer []byte) (*text.GoTextFaceSource, error) {
+	face, err := text.NewGoTextFaceSource(bytes.NewReader(buffer))
 	if err != nil {
 		return nil, err
 	}

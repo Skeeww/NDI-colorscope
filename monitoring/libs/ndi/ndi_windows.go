@@ -9,7 +9,10 @@ import (
 func GetNDILibraryHandler() (handler uintptr, err error) {
 	dll := windows.NewLazyDLL("C:\\Program Files\\NDI\\NDI 6 Tools\\Runtime\\Processing.NDI.Lib.x64.dll")
 	if err := dll.Load(); err != nil {
-		return 0, err
+		dll = windows.NewLazyDLL("C:\\Program Files\\NDI\\NDI 6 Runtime\\v6\\Processing.NDI.Lib.x64.dll")
+		if err := dll.Load(); err != nil {
+			return 0, err
+		}
 	}
 	return dll.Handle(), nil
 }
