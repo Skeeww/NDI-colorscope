@@ -87,6 +87,11 @@ func (g *Monitor) Update() error {
 				ctx.Text("Refreshrate")
 				ctx.Slider(&g.settings.VectorscopeRefreshRate, 10, 60, 1)
 			})
+			ctx.Header("Actions", true, func() {
+				if ctx.Button("Quitter") {
+					log.Fatal(ebiten.Termination)
+				}
+			})
 		})
 		return nil
 	}); err != nil {
