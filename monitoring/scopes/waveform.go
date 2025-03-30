@@ -5,7 +5,6 @@ import (
 	"image/color"
 
 	"enssat.tv/monitoring/libs/ndi"
-	"github.com/hajimehoshi/ebiten/v2"
 )
 
 const (
@@ -25,7 +24,7 @@ type WaveformOptions struct {
 	Color        int
 }
 
-func GenerateWaveform(frame *ndi.VideoFrame, opts *WaveformOptions) *ebiten.Image {
+func GenerateWaveform(frame *ndi.VideoFrame, opts *WaveformOptions) *image.RGBA {
 	if opts == nil {
 		opts = &WaveformOptions{
 			Downsampling: 1,
@@ -36,9 +35,7 @@ func GenerateWaveform(frame *ndi.VideoFrame, opts *WaveformOptions) *ebiten.Imag
 	var l, u, v, r, g, b uint8
 	var x, y int
 
-	waveformImage := ebiten.NewImageWithOptions(image.Rect(0, 0, waveformWidth, waveformHeight), &ebiten.NewImageOptions{
-		Unmanaged: true,
-	})
+	waveformImage := image.NewRGBA(image.Rect(0, 0, waveformWidth, waveformHeight))
 	ratioW := float32(waveformWidth) / float32(frame.XRes)
 	iterations := int(frame.XRes * frame.YRes)
 

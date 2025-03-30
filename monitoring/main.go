@@ -3,11 +3,9 @@ package main
 import (
 	"fmt"
 	"image"
-	"image/color"
 	"log"
-	"os"
-	"runtime/pprof"
-	"sync"
+	"math"
+	"runtime"
 	"time"
 
 	"enssat.tv/monitoring/assets"
@@ -68,11 +66,16 @@ type Monitor struct {
 	ndiOutput            *ebiten.Image
 
 	// Scopes
-	vectorScopeOutput      *ebiten.Image
-	vectorScopeImageBankA  *image.RGBA
-	vectorScopeImageBankB  *image.RGBA
-	vectorScopeIsBankAUsed *sync.Mutex
+	vectorScopeImageBank *utils.TwoBankRGBAImage
+	waveformAllImageBank *utils.TwoBankRGBAImage
+	waveformRImageBank   *utils.TwoBankRGBAImage
+	waveformGImageBank   *utils.TwoBankRGBAImage
+	waveformBImageBank   *utils.TwoBankRGBAImage
 }
+
+var memStats runtime.MemStats
+var it = 0
+var maxIt = 50
 
 func (g *Monitor) Update() error {
 	select {
@@ -145,6 +148,12 @@ func (g *Monitor) Update() error {
 		log.Fatal(err)
 	}
 
+	if it > maxIt {
+		it = 0
+		runtime.ReadMemStats(&memStats)
+	}
+	it++
+
 	return nil
 }
 
@@ -158,27 +167,13 @@ func (g *Monitor) Draw(screen *ebiten.Image) {
 		op.GeoM.Scale(float64(screen.Bounds().Dx())/float64(g.ndiCurrentVideoFrame.XRes), float64(screen.Bounds().Dy())/float64(g.ndiCurrentVideoFrame.YRes))
 		screen.DrawImage(g.ndiOutput, op)
 		// Vectorscope
-		g.vectorScopeOutput.Fill(color.Black)
-		if g.vectorScopeIsBankAUsed.TryLock() {
-			if len(g.vectorScopeImageBankA.Pix) > 0 {
-				g.vectorScopeOutput.WritePixels(g.vectorScopeImageBankA.Pix)
-			}
-			g.vectorScopeIsBankAUsed.Unlock()
-		} else {
-			if len(g.vectorScopeImageBankB.Pix) > 0 {
-				g.vectorScopeOutput.WritePixels(g.vectorScopeImageBankB.Pix)
-			}
-		}
-		op.GeoM.Reset()
-		op.GeoM.Translate(0, 1080-500)
-		screen.DrawImage(g.vectorScopeOutput, op)
-		// g.vectoreScope.RenderAt(screen, 0, 1080-325)
+		g.vectoreScope.RenderAt(screen, 0, 1080-325)
 
 		// Waveform
-		// g.waveformAll.RenderAt(screen, 225, 1080-125)
-		// g.waveformR.RenderAt(screen, 225+450, 1080-125)
-		// g.waveformG.RenderAt(screen, 225+(450*2), 1080-125)
-		// g.waveformB.RenderAt(screen, 225+(450*3), 1080-125)
+		g.waveformAll.RenderAt(screen, 225, 1080-125)
+		g.waveformR.RenderAt(screen, 225+450, 1080-125)
+		g.waveformG.RenderAt(screen, 225+(450*2), 1080-125)
+		g.waveformB.RenderAt(screen, 225+(450*3), 1080-125)
 	}
 
 	// Widgets
@@ -195,6 +190,8 @@ func (g *Monitor) Draw(screen *ebiten.Image) {
 	g.cursorAsset.Draw(screen)
 
 	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("%d FPS", uint(ebiten.ActualFPS())), screen.Bounds().Dx()-58, 8)
+	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("HEAP: %d Mb", memStats.HeapAlloc/1000000), screen.Bounds().Dx()-128, 8*3)
+	ebitenutil.DebugPrintAt(screen, fmt.Sprintf("HEAP OBJ: %d", memStats.HeapObjects), screen.Bounds().Dx()-128, 8*5)
 }
 
 func (g *Monitor) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
@@ -244,13 +241,13 @@ func (g *Monitor) FetchNDISources() {
 }
 
 func main() {
-	f, err := os.Create("./profile")
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := pprof.StartCPUProfile(f); err != nil {
-		log.Fatal(err)
-	}
+	// f, err := os.Create("./profile")
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// if err := pprof.StartCPUProfile(f); err != nil {
+	// 	log.Fatal(err)
+	// }
 
 	game := &Monitor{
 		settings: MonitorSettings{
@@ -263,11 +260,12 @@ func main() {
 			WaveformRefreshRate:   30,
 			WaveformDownsample:    27,
 		},
-		obsClientP:             new(*goobs.Client),
-		vectorScopeOutput:      ebiten.NewImage(250, 250),
-		vectorScopeImageBankA:  new(image.RGBA),
-		vectorScopeImageBankB:  new(image.RGBA),
-		vectorScopeIsBankAUsed: &sync.Mutex{},
+		obsClientP:           new(*goobs.Client),
+		vectorScopeImageBank: utils.NewTwoBankRGBAImage(250, 250),
+		waveformAllImageBank: utils.NewTwoBankRGBAImage(450, 250),
+		waveformRImageBank:   utils.NewTwoBankRGBAImage(450, 250),
+		waveformGImageBank:   utils.NewTwoBankRGBAImage(450, 250),
+		waveformBImageBank:   utils.NewTwoBankRGBAImage(450, 250),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService(game.settings.NetEndpoint, &services.ServiceOptions{
@@ -313,6 +311,27 @@ func main() {
 			}
 		}()
 
+		game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImageBank)
+		if err != nil {
+			log.Fatal(err)
+		}
+		game.waveformAll, err = widgets.NewWaveformWidget(game.waveformAllImageBank)
+		if err != nil {
+			log.Fatal(err)
+		}
+		game.waveformR, err = widgets.NewWaveformWidget(game.waveformRImageBank)
+		if err != nil {
+			log.Fatal(err)
+		}
+		game.waveformG, err = widgets.NewWaveformWidget(game.waveformGImageBank)
+		if err != nil {
+			log.Fatal(err)
+		}
+		game.waveformB, err = widgets.NewWaveformWidget(game.waveformBImageBank)
+		if err != nil {
+			log.Fatal(err)
+		}
+
 		// Handle NDI Sources
 		go game.FetchNDISources()
 
@@ -322,16 +341,27 @@ func main() {
 					continue
 				}
 
-				result := scopes.GenerateVectorscope(game.ndiCurrentVideoFrame, &scopes.VectorscopeOptions{
+				game.vectorScopeImageBank.SetImage(scopes.GenerateVectorscope(game.ndiCurrentVideoFrame, &scopes.VectorscopeOptions{
 					Downsampling: game.settings.VectorscopeDownsample,
-				})
+				}))
+				game.waveformAllImageBank.SetImage(scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+					Downsampling: game.settings.WaveformDownsample,
+					Color:        scopes.ColorAll,
+				}))
+				game.waveformRImageBank.SetImage(scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+					Downsampling: game.settings.WaveformDownsample,
+					Color:        scopes.ColorRed,
+				}))
+				game.waveformGImageBank.SetImage(scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+					Downsampling: game.settings.WaveformDownsample,
+					Color:        scopes.ColorBlue,
+				}))
+				game.waveformBImageBank.SetImage(scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+					Downsampling: game.settings.WaveformDownsample,
+					Color:        scopes.ColorGreen,
+				}))
 
-				if game.vectorScopeIsBankAUsed.TryLock() {
-					game.vectorScopeImageBankA = result
-					game.vectorScopeIsBankAUsed.Unlock()
-				} else {
-					game.vectorScopeImageBankB = result
-				}
+				time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.ScopeRefreshRate))) * time.Millisecond)
 			}
 		}()
 	} else {
@@ -342,13 +372,13 @@ func main() {
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(game.settings.Vsync)
 	ebiten.SetFullscreen(game.settings.Fullscreen)
-	go func() {
-		time.Sleep(2 * time.Minute)
-		pprof.StopCPUProfile()
-		h, _ := os.Create("./heap")
-		pprof.WriteHeapProfile(h)
-		log.Fatal(ebiten.Termination)
-	}()
+	// go func() {
+	// 	time.Sleep(2 * time.Minute)
+	// 	pprof.StopCPUProfile()
+	// 	h, _ := os.Create("./heap")
+	// 	pprof.WriteHeapProfile(h)
+	// 	log.Fatal(ebiten.Termination)
+	// }()
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		GraphicsLibrary: ebiten.GraphicsLibraryAuto,
 	}); err != nil {

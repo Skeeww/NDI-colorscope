@@ -10,13 +10,12 @@ import (
 
 type VectorscopeWidget struct {
 	Widget
-	op        *ebiten.DrawImageOptions
-	bankA     **image.RGBA
-	bankB     **image.RGBA
-	bankAUsed *bool
+	op         *ebiten.DrawImageOptions
+	imageBank  *utils.TwoBankRGBAImage
+	foreground *ebiten.Image
 }
 
-func NewVectorscopeWidget(bankA **image.RGBA, bankB **image.RGBA, bankAUsed *bool) (*VectorscopeWidget, error) {
+func NewVectorscopeWidget(imageBank *utils.TwoBankRGBAImage) (*VectorscopeWidget, error) {
 	vectorScope := &VectorscopeWidget{
 		Widget: Widget{
 			Name:   "Vectorscope",
@@ -27,9 +26,10 @@ func NewVectorscopeWidget(bankA **image.RGBA, bankB **image.RGBA, bankAUsed *boo
 			}),
 		},
 		op:        &ebiten.DrawImageOptions{},
-		bankA:     bankA,
-		bankB:     bankB,
-		bankAUsed: bankAUsed,
+		imageBank: imageBank,
+		foreground: ebiten.NewImageWithOptions(image.Rect(0, 0, 250, 250), &ebiten.NewImageOptions{
+			Unmanaged: true,
+		}),
 	}
 	return vectorScope, nil
 }
@@ -44,15 +44,13 @@ func (w *VectorscopeWidget) RenderAt(screen *ebiten.Image, x float64, y float64)
 	x = utils.Clamp(x-float64(w.Width)/2, 0, float64(screen.Bounds().Dx()))
 	y = utils.Clamp(y-float64(w.Height)/2, 0, float64(screen.Bounds().Dy()))
 
-	if *w.bankAUsed && *w.bankB != nil {
-		w.OffScreen.WritePixels((*w.bankB).Pix)
-	} else if !*w.bankAUsed && *w.bankA != nil {
-		*w.bankAUsed = true
-		w.OffScreen.WritePixels((*w.bankA).Pix)
-		*w.bankAUsed = false
+	bankImage := w.imageBank.GetImage()
+	if bankImage != nil {
+		w.foreground.WritePixels(bankImage.Pix)
 	}
 
 	w.op.GeoM.Reset()
 	w.op.GeoM.Translate(x, y)
 	screen.DrawImage(w.OffScreen, w.op)
+	screen.DrawImage(w.foreground, w.op)
 }

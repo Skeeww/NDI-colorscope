@@ -38,7 +38,7 @@ func GenerateVectorscope(frame *ndi.VideoFrame, opts *VectorscopeOptions) *image
 		y = vectorScopeHeight - 1 - int(float32(v)/255.0*vectorScopeHeight)
 
 		output.Set(x, y, color.YCbCr{
-			Y:  255,
+			Y:  128,
 			Cb: u,
 			Cr: v,
 		})
