@@ -3,10 +3,11 @@ package main
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"log"
-	"math"
 	"os"
 	"runtime/pprof"
+	"sync"
 	"time"
 
 	"enssat.tv/monitoring/assets"
@@ -67,11 +68,10 @@ type Monitor struct {
 	ndiOutput            *ebiten.Image
 
 	// Scopes
-	vectorScopeImage *ebiten.Image
-	waveformAllImage *ebiten.Image
-	waveformRImage   *ebiten.Image
-	waveformGImage   *ebiten.Image
-	waveformBImage   *ebiten.Image
+	vectorScopeOutput      *ebiten.Image
+	vectorScopeImageBankA  *image.RGBA
+	vectorScopeImageBankB  *image.RGBA
+	vectorScopeIsBankAUsed *sync.Mutex
 }
 
 func (g *Monitor) Update() error {
@@ -158,7 +158,22 @@ func (g *Monitor) Draw(screen *ebiten.Image) {
 		op.GeoM.Scale(float64(screen.Bounds().Dx())/float64(g.ndiCurrentVideoFrame.XRes), float64(screen.Bounds().Dy())/float64(g.ndiCurrentVideoFrame.YRes))
 		screen.DrawImage(g.ndiOutput, op)
 		// Vectorscope
-		g.vectoreScope.RenderAt(screen, 0, 1080-325)
+		g.vectorScopeOutput.Fill(color.Black)
+		if g.vectorScopeIsBankAUsed.TryLock() {
+			if len(g.vectorScopeImageBankA.Pix) > 0 {
+				g.vectorScopeOutput.WritePixels(g.vectorScopeImageBankA.Pix)
+			}
+			g.vectorScopeIsBankAUsed.Unlock()
+		} else {
+			if len(g.vectorScopeImageBankB.Pix) > 0 {
+				g.vectorScopeOutput.WritePixels(g.vectorScopeImageBankB.Pix)
+			}
+		}
+		op.GeoM.Reset()
+		op.GeoM.Translate(0, 1080-500)
+		screen.DrawImage(g.vectorScopeOutput, op)
+		// g.vectoreScope.RenderAt(screen, 0, 1080-325)
+
 		// Waveform
 		// g.waveformAll.RenderAt(screen, 225, 1080-125)
 		// g.waveformR.RenderAt(screen, 225+450, 1080-125)
@@ -248,12 +263,11 @@ func main() {
 			WaveformRefreshRate:   30,
 			WaveformDownsample:    27,
 		},
-		obsClientP:       new(*goobs.Client),
-		vectorScopeImage: new(ebiten.Image),
-		waveformAllImage: new(ebiten.Image),
-		waveformRImage:   new(ebiten.Image),
-		waveformGImage:   new(ebiten.Image),
-		waveformBImage:   new(ebiten.Image),
+		obsClientP:             new(*goobs.Client),
+		vectorScopeOutput:      ebiten.NewImage(250, 250),
+		vectorScopeImageBankA:  new(image.RGBA),
+		vectorScopeImageBankB:  new(image.RGBA),
+		vectorScopeIsBankAUsed: &sync.Mutex{},
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService(game.settings.NetEndpoint, &services.ServiceOptions{
@@ -302,56 +316,22 @@ func main() {
 		// Handle NDI Sources
 		go game.FetchNDISources()
 
-		game.vectorScopeImage = ebiten.NewImageWithOptions(image.Rect(0, 0, 250, 250), &ebiten.NewImageOptions{
-			Unmanaged: true,
-		})
-		game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
-		if err != nil {
-			log.Fatal(err)
-		}
-		game.waveformAll, err = widgets.NewWaveformWidget(game.waveformAllImage)
-		if err != nil {
-			log.Fatal(err)
-		}
-		game.waveformR, err = widgets.NewWaveformWidget(game.waveformRImage)
-		if err != nil {
-			log.Fatal(err)
-		}
-		game.waveformG, err = widgets.NewWaveformWidget(game.waveformGImage)
-		if err != nil {
-			log.Fatal(err)
-		}
-		game.waveformB, err = widgets.NewWaveformWidget(game.waveformBImage)
-		if err != nil {
-			log.Fatal(err)
-		}
-
 		go func() {
 			for {
 				if game.ndiCurrentVideoFrame == nil {
 					continue
 				}
-				scopes.GenerateVectorscope(game.ndiCurrentVideoFrame, game.vectorScopeImage, &scopes.VectorscopeOptions{
+
+				result := scopes.GenerateVectorscope(game.ndiCurrentVideoFrame, &scopes.VectorscopeOptions{
 					Downsampling: game.settings.VectorscopeDownsample,
 				})
 
-				// *game.waveformAllImage = *scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
-				// 	Downsampling: game.settings.WaveformDownsample,
-				// 	Color:        scopes.ColorAll,
-				// })
-				// *game.waveformRImage = *scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
-				// 	Downsampling: game.settings.WaveformDownsample,
-				// 	Color:        scopes.ColorRed,
-				// })
-				// *game.waveformGImage = *scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
-				// 	Downsampling: game.settings.WaveformDownsample,
-				// 	Color:        scopes.ColorGreen,
-				// })
-				// *game.waveformBImage = *scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
-				// 	Downsampling: game.settings.WaveformDownsample,
-				// 	Color:        scopes.ColorBlue,
-				// })
-				time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.ScopeRefreshRate))) * time.Millisecond)
+				if game.vectorScopeIsBankAUsed.TryLock() {
+					game.vectorScopeImageBankA = result
+					game.vectorScopeIsBankAUsed.Unlock()
+				} else {
+					game.vectorScopeImageBankB = result
+				}
 			}
 		}()
 	} else {

@@ -1,10 +1,10 @@
 package scopes
 
 import (
+	"image"
 	"image/color"
 
 	"enssat.tv/monitoring/libs/ndi"
-	"github.com/hajimehoshi/ebiten/v2"
 )
 
 const (
@@ -16,7 +16,7 @@ type VectorscopeOptions struct {
 	Downsampling int
 }
 
-func GenerateVectorscope(frame *ndi.VideoFrame, output *ebiten.Image, opts *VectorscopeOptions) {
+func GenerateVectorscope(frame *ndi.VideoFrame, opts *VectorscopeOptions) *image.RGBA {
 	if opts == nil {
 		opts = &VectorscopeOptions{
 			Downsampling: 1,
@@ -26,6 +26,7 @@ func GenerateVectorscope(frame *ndi.VideoFrame, output *ebiten.Image, opts *Vect
 	var _, u, v uint8
 	var x, y int
 
+	output := image.NewRGBA(image.Rect(0, 0, vectoreScopeWidth, vectorScopeHeight))
 	iterations := int(frame.XRes * frame.YRes)
 
 	for i := 0; i < iterations; i += opts.Downsampling {
@@ -42,4 +43,6 @@ func GenerateVectorscope(frame *ndi.VideoFrame, output *ebiten.Image, opts *Vect
 			Cr: v,
 		})
 	}
+
+	return output
 }
