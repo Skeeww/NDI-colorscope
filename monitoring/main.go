@@ -380,6 +380,8 @@ func main() {
 	// 	log.Fatal(ebiten.Termination)
 	// }()
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
+		DisableHiDPI:    false,
+		SingleThread:    false,
 		GraphicsLibrary: ebiten.GraphicsLibraryAuto,
 	}); err != nil {
 		log.Fatal(err)
