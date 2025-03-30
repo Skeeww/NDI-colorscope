@@ -11,10 +11,10 @@ import (
 type WaveformWidget struct {
 	Widget
 	op            *ebiten.DrawImageOptions
-	waveformImage **ebiten.Image
+	waveformImage *ebiten.Image
 }
 
-func NewWaveformWidget(waveformImage **ebiten.Image) (*WaveformWidget, error) {
+func NewWaveformWidget(waveformImage *ebiten.Image) (*WaveformWidget, error) {
 	waveform := &WaveformWidget{
 		Widget: Widget{
 			Name:   "Waveform",
@@ -35,7 +35,7 @@ func (w *WaveformWidget) Render(screen *ebiten.Image) {
 }
 
 func (w *WaveformWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
-	if w.waveformImage == nil || *w.waveformImage == nil {
+	if w.waveformImage == nil {
 		return
 	}
 
@@ -44,7 +44,7 @@ func (w *WaveformWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
 	x = utils.Clamp(x-float64(w.Width)/2, 0, float64(screen.Bounds().Dx()))
 	y = utils.Clamp(y-float64(w.Height)/2, 0, float64(screen.Bounds().Dy()))
 
-	w.OffScreen.DrawImage(*w.waveformImage, &ebiten.DrawImageOptions{})
+	w.OffScreen.DrawImage(w.waveformImage, &ebiten.DrawImageOptions{})
 
 	w.op.GeoM.Reset()
 	w.op.GeoM.Translate(x, y)

@@ -5,6 +5,8 @@ import (
 	"image"
 	"log"
 	"math"
+	"os"
+	"runtime/pprof"
 	"time"
 
 	"enssat.tv/monitoring/assets"
@@ -65,11 +67,11 @@ type Monitor struct {
 	ndiOutput            *ebiten.Image
 
 	// Scopes
-	vectorScopeImage **ebiten.Image
-	waveformAllImage **ebiten.Image
-	waveformRImage   **ebiten.Image
-	waveformGImage   **ebiten.Image
-	waveformBImage   **ebiten.Image
+	vectorScopeImage *ebiten.Image
+	waveformAllImage *ebiten.Image
+	waveformRImage   *ebiten.Image
+	waveformGImage   *ebiten.Image
+	waveformBImage   *ebiten.Image
 }
 
 func (g *Monitor) Update() error {
@@ -81,7 +83,7 @@ func (g *Monitor) Update() error {
 	}
 
 	// Settings UI
-	if err := g.ui.Update(func(ctx *debugui.Context) error {
+	if _, err := g.ui.Update(func(ctx *debugui.Context) error {
 		ctx.Window("Settings", image.Rect(0, 0, 250, 350), func(layout debugui.ContainerLayout) {
 			ctx.Header("Rendering", true, func() {
 				if v := ctx.Checkbox(&g.settings.Vsync, "VSync"); v {
@@ -158,10 +160,10 @@ func (g *Monitor) Draw(screen *ebiten.Image) {
 		// Vectorscope
 		g.vectoreScope.RenderAt(screen, 0, 1080-325)
 		// Waveform
-		g.waveformAll.RenderAt(screen, 225, 1080-125)
-		g.waveformR.RenderAt(screen, 225+450, 1080-125)
-		g.waveformG.RenderAt(screen, 225+(450*2), 1080-125)
-		g.waveformB.RenderAt(screen, 225+(450*3), 1080-125)
+		// g.waveformAll.RenderAt(screen, 225, 1080-125)
+		// g.waveformR.RenderAt(screen, 225+450, 1080-125)
+		// g.waveformG.RenderAt(screen, 225+(450*2), 1080-125)
+		// g.waveformB.RenderAt(screen, 225+(450*3), 1080-125)
 	}
 
 	// Widgets
@@ -227,13 +229,13 @@ func (g *Monitor) FetchNDISources() {
 }
 
 func main() {
-	// f, err := os.Create("./profile")
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
-	// if err := pprof.StartCPUProfile(f); err != nil {
-	// 	log.Fatal(err)
-	// }
+	f, err := os.Create("./profile")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := pprof.StartCPUProfile(f); err != nil {
+		log.Fatal(err)
+	}
 
 	game := &Monitor{
 		settings: MonitorSettings{
@@ -247,11 +249,11 @@ func main() {
 			WaveformDownsample:    27,
 		},
 		obsClientP:       new(*goobs.Client),
-		vectorScopeImage: new(*ebiten.Image),
-		waveformAllImage: new(*ebiten.Image),
-		waveformRImage:   new(*ebiten.Image),
-		waveformGImage:   new(*ebiten.Image),
-		waveformBImage:   new(*ebiten.Image),
+		vectorScopeImage: new(ebiten.Image),
+		waveformAllImage: new(ebiten.Image),
+		waveformRImage:   new(ebiten.Image),
+		waveformGImage:   new(ebiten.Image),
+		waveformBImage:   new(ebiten.Image),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService(game.settings.NetEndpoint, &services.ServiceOptions{
@@ -300,6 +302,9 @@ func main() {
 		// Handle NDI Sources
 		go game.FetchNDISources()
 
+		game.vectorScopeImage = ebiten.NewImageWithOptions(image.Rect(0, 0, 250, 250), &ebiten.NewImageOptions{
+			Unmanaged: true,
+		})
 		game.vectoreScope, err = widgets.NewVectorscopeWidget(game.vectorScopeImage)
 		if err != nil {
 			log.Fatal(err)
@@ -326,25 +331,26 @@ func main() {
 				if game.ndiCurrentVideoFrame == nil {
 					continue
 				}
-				*game.vectorScopeImage = scopes.GenerateVectorscope(game.ndiCurrentVideoFrame, &scopes.VectorscopeOptions{
+				scopes.GenerateVectorscope(game.ndiCurrentVideoFrame, game.vectorScopeImage, &scopes.VectorscopeOptions{
 					Downsampling: game.settings.VectorscopeDownsample,
 				})
-				*game.waveformAllImage = scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
-					Downsampling: game.settings.WaveformDownsample,
-					Color:        scopes.ColorAll,
-				})
-				*game.waveformRImage = scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
-					Downsampling: game.settings.WaveformDownsample,
-					Color:        scopes.ColorRed,
-				})
-				*game.waveformGImage = scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
-					Downsampling: game.settings.WaveformDownsample,
-					Color:        scopes.ColorGreen,
-				})
-				*game.waveformBImage = scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
-					Downsampling: game.settings.WaveformDownsample,
-					Color:        scopes.ColorBlue,
-				})
+
+				// *game.waveformAllImage = *scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+				// 	Downsampling: game.settings.WaveformDownsample,
+				// 	Color:        scopes.ColorAll,
+				// })
+				// *game.waveformRImage = *scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+				// 	Downsampling: game.settings.WaveformDownsample,
+				// 	Color:        scopes.ColorRed,
+				// })
+				// *game.waveformGImage = *scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+				// 	Downsampling: game.settings.WaveformDownsample,
+				// 	Color:        scopes.ColorGreen,
+				// })
+				// *game.waveformBImage = *scopes.GenerateWaveform(game.ndiCurrentVideoFrame, &scopes.WaveformOptions{
+				// 	Downsampling: game.settings.WaveformDownsample,
+				// 	Color:        scopes.ColorBlue,
+				// })
 				time.Sleep(time.Duration(math.Round(1000.0/float64(game.settings.ScopeRefreshRate))) * time.Millisecond)
 			}
 		}()
@@ -356,11 +362,13 @@ func main() {
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(game.settings.Vsync)
 	ebiten.SetFullscreen(game.settings.Fullscreen)
-	// go func() {
-	// 	time.Sleep(10 * time.Second)
-	// 	pprof.StopCPUProfile()
-	// 	log.Fatal(ebiten.Termination)
-	// }()
+	go func() {
+		time.Sleep(2 * time.Minute)
+		pprof.StopCPUProfile()
+		h, _ := os.Create("./heap")
+		pprof.WriteHeapProfile(h)
+		log.Fatal(ebiten.Termination)
+	}()
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		GraphicsLibrary: ebiten.GraphicsLibraryAuto,
 	}); err != nil {

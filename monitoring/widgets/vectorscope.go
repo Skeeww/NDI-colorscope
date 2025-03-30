@@ -11,10 +11,10 @@ import (
 type VectorscopeWidget struct {
 	Widget
 	op         *ebiten.DrawImageOptions
-	scopeImage **ebiten.Image
+	scopeImage *ebiten.Image
 }
 
-func NewVectorscopeWidget(scopeImage **ebiten.Image) (*VectorscopeWidget, error) {
+func NewVectorscopeWidget(scopeImage *ebiten.Image) (*VectorscopeWidget, error) {
 	vectorScope := &VectorscopeWidget{
 		Widget: Widget{
 			Name:   "Vectorscope",
@@ -35,7 +35,7 @@ func (w *VectorscopeWidget) Render(screen *ebiten.Image) {
 }
 
 func (w *VectorscopeWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
-	if w.scopeImage == nil || *w.scopeImage == nil {
+	if w.scopeImage == nil {
 		return
 	}
 
@@ -44,7 +44,7 @@ func (w *VectorscopeWidget) RenderAt(screen *ebiten.Image, x float64, y float64)
 	x = utils.Clamp(x-float64(w.Width)/2, 0, float64(screen.Bounds().Dx()))
 	y = utils.Clamp(y-float64(w.Height)/2, 0, float64(screen.Bounds().Dy()))
 
-	w.OffScreen.DrawImage(*w.scopeImage, &ebiten.DrawImageOptions{})
+	w.OffScreen.DrawImage(w.scopeImage, &ebiten.DrawImageOptions{})
 
 	w.op.GeoM.Reset()
 	w.op.GeoM.Translate(x, y)
