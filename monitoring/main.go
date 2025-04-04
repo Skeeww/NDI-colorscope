@@ -198,57 +198,7 @@ func (g *Monitor) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHe
 	return 1920, 1080
 }
 
-func (g *Monitor) CreateObsClient() {
-	defer func() {
-		*g.obsClientP = nil
-		g.obsService.Monitor()
-		time.Sleep(5 * time.Second)
-		go g.CreateObsClient()
-	}()
-
-	client, err := goobs.New(g.settings.ObsEndpoint)
-	if err != nil {
-		log.Println("WARN:", err)
-		return
-	}
-	*g.obsClientP = client
-	defer client.Disconnect()
-
-	tick := time.NewTicker(1 * time.Second)
-	defer tick.Stop()
-
-	for {
-		<-tick.C
-		_, err := client.General.GetVersion()
-		if err != nil {
-			log.Println("WARN:", err)
-			return
-		}
-		g.obsService.Monitor()
-	}
-}
-
-func (g *Monitor) FetchNDISources() {
-	for {
-		sources, err := ndi.ListSources(1000)
-		if err != nil {
-			continue
-		}
-
-		g.ndiSources = sources
-		time.Sleep(5 * time.Second)
-	}
-}
-
 func main() {
-	// f, err := os.Create("./profile")
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
-	// if err := pprof.StartCPUProfile(f); err != nil {
-	// 	log.Fatal(err)
-	// }
-
 	game := &Monitor{
 		settings: MonitorSettings{
 			Vsync:                 false,
@@ -372,13 +322,7 @@ func main() {
 	ebiten.SetWindowTitle("ENSSATV Monitoring")
 	ebiten.SetVsyncEnabled(game.settings.Vsync)
 	ebiten.SetFullscreen(game.settings.Fullscreen)
-	// go func() {
-	// 	time.Sleep(2 * time.Minute)
-	// 	pprof.StopCPUProfile()
-	// 	h, _ := os.Create("./heap")
-	// 	pprof.WriteHeapProfile(h)
-	// 	log.Fatal(ebiten.Termination)
-	// }()
+
 	if err := ebiten.RunGameWithOptions(game, &ebiten.RunGameOptions{
 		DisableHiDPI:    false,
 		SingleThread:    false,
