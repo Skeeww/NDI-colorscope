@@ -58,28 +58,24 @@ func GenerateWaveform(frame *ndi.VideoFrame, opts *WaveformOptions) *image.RGBA 
 				Cb: u,
 				Cr: v,
 			})
-			break
 		case ColorRed:
 			y = int(waveformHeight - 1 - (float32(r) / 255 * waveformHeight))
 
 			waveformImage.Set(x, y, color.RGBA{
 				R: r,
 			})
-			break
 		case ColorGreen:
 			y = int(waveformHeight - 1 - (float32(g) / 255 * waveformHeight))
 
 			waveformImage.Set(x, y, color.RGBA{
 				G: g,
 			})
-			break
 		case ColorBlue:
 			y = int(waveformHeight - 1 - (float32(b) / 255 * waveformHeight))
 
 			waveformImage.Set(x, y, color.RGBA{
 				B: b,
 			})
-			break
 		}
 	}
 

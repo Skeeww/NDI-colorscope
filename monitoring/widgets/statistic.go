@@ -3,8 +3,6 @@ package widgets
 import (
 	"image"
 	"image/color"
-	"math"
-	"strconv"
 
 	"enssat.tv/monitoring/assets"
 	"enssat.tv/monitoring/ui"
@@ -19,10 +17,10 @@ type StatisticWidget struct {
 	fontRegular *text.GoTextFaceSource
 	fontBold    *text.GoTextFaceSource
 	title       string
-	value       *float64
+	value       *string
 }
 
-func NewStatisticWidget(title string, value *float64) (*StatisticWidget, error) {
+func NewStatisticWidget(title string, value *string) (*StatisticWidget, error) {
 	fontRegular, err := utils.LoadFont(assets.JetBrainsMonoRegular)
 	if err != nil {
 		return nil, err
@@ -71,7 +69,7 @@ func (w *StatisticWidget) RenderAt(screen *ebiten.Image, x float64, y float64) {
 		ForegroundColor: color.Black,
 	})
 	if w.value != nil {
-		ui.DrawText(w.OffScreen, strconv.Itoa(int(math.Round(*w.value))), 0, 50, font, &ui.TextStyle{
+		ui.DrawText(w.OffScreen, *w.value, 0, 50, font, &ui.TextStyle{
 			BackgroundColor: color.Transparent,
 			ForegroundColor: color.White,
 		})

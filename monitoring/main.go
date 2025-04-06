@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"log"
 	"math"
 	"runtime"
+	"strconv"
 	"time"
 
 	"enssat.tv/monitoring/assets"
@@ -32,6 +34,13 @@ type MonitorSettings struct {
 }
 
 type Monitor struct {
+	// CONTEXT
+	ctx       context.Context
+	obsCtx    context.Context
+	ndiCtx    context.Context
+	obsCancel context.CancelFunc
+	ndiCancel context.CancelFunc
+
 	// SETTINGS
 	settings MonitorSettings
 
@@ -59,11 +68,12 @@ type Monitor struct {
 	obsClientP **goobs.Client
 
 	// NDI
-	ndiSources           []*ndi.NDISource
-	ndiSelectedSource    *ndi.NDISource
-	videoBufferChannel   chan *ndi.VideoFrame
-	ndiCurrentVideoFrame *ndi.VideoFrame
-	ndiOutput            *ebiten.Image
+	ndiSources            []*ndi.NDISource
+	ndiSelectedSource     *ndi.NDISource
+	videoBufferChannel    chan *ndi.VideoFrame
+	ndiCurrentVideoFrame  *ndi.VideoFrame
+	ndiOutput             *ebiten.Image
+	ndiOutputLastTimecode *string
 
 	// Scopes
 	vectorScopeImageBank *utils.TwoBankRGBAImage
@@ -81,6 +91,7 @@ func (g *Monitor) Update() error {
 	select {
 	case frame := <-g.videoBufferChannel:
 		g.ndiCurrentVideoFrame = frame
+		*g.ndiOutputLastTimecode = strconv.Itoa(int(frame.Timecode))
 	default:
 		break
 	}
@@ -103,6 +114,9 @@ func (g *Monitor) Update() error {
 				ctx.TextField(&g.settings.ObsEndpoint)
 			})
 			ctx.Header("NDI", true, func() {
+				if g.ndiSelectedSource != nil {
+					return
+				}
 				ctx.Text("Available sources")
 				var selectedSourceName string
 				if g.ndiSelectedSource != nil {
@@ -117,11 +131,13 @@ func (g *Monitor) Update() error {
 					if ctx.Checkbox(&isSelected, source.GetName()) {
 						g.ndiSelectedSource = source
 						g.videoBufferChannel, _ = ndi.RecvSource(*g.ndiSelectedSource)
-						firstFrame := <-g.videoBufferChannel
-						g.ndiCurrentVideoFrame = firstFrame
-						g.ndiOutput = ebiten.NewImageWithOptions(image.Rect(0, 0, int(firstFrame.XRes), int(firstFrame.YRes)), &ebiten.NewImageOptions{
-							Unmanaged: true,
-						})
+						go func() {
+							firstFrame := <-g.videoBufferChannel
+							g.ndiCurrentVideoFrame = firstFrame
+							g.ndiOutput = ebiten.NewImageWithOptions(image.Rect(0, 0, int(firstFrame.XRes), int(firstFrame.YRes)), &ebiten.NewImageOptions{
+								Unmanaged: true,
+							})
+						}()
 					} else {
 						if isSelected {
 							g.ndiSelectedSource = nil
@@ -139,6 +155,8 @@ func (g *Monitor) Update() error {
 			})
 			ctx.Header("Actions", true, func() {
 				if ctx.Button("Quitter") {
+					g.ndiCancel()
+					g.obsCancel()
 					log.Fatal(ebiten.Termination)
 				}
 			})
@@ -200,6 +218,7 @@ func (g *Monitor) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHe
 
 func main() {
 	game := &Monitor{
+		ctx: context.Background(),
 		settings: MonitorSettings{
 			Vsync:                 false,
 			Fullscreen:            false,
@@ -210,18 +229,21 @@ func main() {
 			WaveformRefreshRate:   30,
 			WaveformDownsample:    27,
 		},
-		obsClientP:           new(*goobs.Client),
-		vectorScopeImageBank: utils.NewTwoBankRGBAImage(250, 250),
-		waveformAllImageBank: utils.NewTwoBankRGBAImage(450, 250),
-		waveformRImageBank:   utils.NewTwoBankRGBAImage(450, 250),
-		waveformGImageBank:   utils.NewTwoBankRGBAImage(450, 250),
-		waveformBImageBank:   utils.NewTwoBankRGBAImage(450, 250),
+		obsClientP:            new(*goobs.Client),
+		ndiOutputLastTimecode: new(string),
+		vectorScopeImageBank:  utils.NewTwoBankRGBAImage(250, 250),
+		waveformAllImageBank:  utils.NewTwoBankRGBAImage(450, 250),
+		waveformRImageBank:    utils.NewTwoBankRGBAImage(450, 250),
+		waveformGImageBank:    utils.NewTwoBankRGBAImage(450, 250),
+		waveformBImageBank:    utils.NewTwoBankRGBAImage(450, 250),
 	}
 	game.obsService = services.NewObsMultiService(game.obsClientP)
 	game.netService = services.NewInternetService(game.settings.NetEndpoint, &services.ServiceOptions{
 		SelfLaunch:  true,
 		RefreshRate: 5 * time.Second,
 	})
+	game.obsCtx, game.obsCancel = context.WithCancel(game.ctx)
+	game.ndiCtx, game.ndiCancel = context.WithCancel(game.ctx)
 
 	// Handle OBS Websocket
 	go game.CreateObsClient()
@@ -246,12 +268,13 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if obsService, ok := game.obsService.(*services.ObsMultiService); ok {
-		game.bandwidthStats, err = widgets.NewStatisticWidget("Bandwidth", &obsService.CurrentBandwidth)
-		if err != nil {
-			log.Fatal(err)
-		}
-	}
+	// if obsService, ok := game.obsService.(*services.ObsMultiService); ok {
+	// 	game.bandwidthStats, err = widgets.NewStatisticWidget("Bandwidth", &obsService.CurrentBandwidth)
+	// 	if err != nil {
+	// 		log.Fatal(err)
+	// 	}
+	// }
+	game.bandwidthStats, _ = widgets.NewStatisticWidget("Bandwidth", game.ndiOutputLastTimecode)
 
 	ndiHandler, err := ndi.LoadNDI()
 	if err == nil {

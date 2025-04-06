@@ -7,13 +7,20 @@ import (
 )
 
 func (g *Monitor) FetchNDISources() {
-	for {
-		sources, err := ndi.ListSources(1000)
-		if err != nil {
-			continue
-		}
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
 
-		g.ndiSources = sources
-		time.Sleep(5 * time.Second)
+	for {
+		select {
+		case <-g.ndiCtx.Done():
+			return
+		case <-ticker.C:
+			sources, err := ndi.ListSources(1000)
+			if err != nil {
+				continue
+			}
+
+			g.ndiSources = sources
+		}
 	}
 }

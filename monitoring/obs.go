@@ -21,18 +21,26 @@ func (g *Monitor) CreateObsClient() {
 		return
 	}
 	*g.obsClientP = client
-	defer client.Disconnect()
+	defer func() {
+		if err := client.Disconnect(); err != nil {
+			log.Println("WARN:", err)
+		}
+	}()
 
 	tick := time.NewTicker(1 * time.Second)
 	defer tick.Stop()
 
 	for {
-		<-tick.C
-		_, err := client.General.GetVersion()
-		if err != nil {
-			log.Println("WARN:", err)
+		select {
+		case <-g.obsCtx.Done():
 			return
+		case <-tick.C:
+			_, err := client.General.GetVersion()
+			if err != nil {
+				log.Println("WARN:", err)
+				return
+			}
+			g.obsService.Monitor()
 		}
-		g.obsService.Monitor()
 	}
 }
