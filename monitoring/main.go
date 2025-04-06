@@ -100,14 +100,16 @@ func (g *Monitor) Update() error {
 	if _, err := g.ui.Update(func(ctx *debugui.Context) error {
 		ctx.Window("Settings", image.Rect(0, 0, 250, 350), func(layout debugui.ContainerLayout) {
 			ctx.Header("Rendering", true, func() {
-				if v := ctx.Checkbox(&g.settings.Vsync, "VSync"); v {
-					log.Println("VSync=", v)
+				vSyncCheckbox := ctx.Checkbox(&g.settings.Vsync, "VSync")
+				vSyncCheckbox.On(func() {
+					log.Println("VSync=", g.settings.Vsync)
 					ebiten.SetVsyncEnabled(g.settings.Vsync)
-				}
-				if v := ctx.Checkbox(&g.settings.Fullscreen, "Fullscreen"); v {
-					log.Println("Fullscreen=", v)
+				})
+				fullScreenCheckbox := ctx.Checkbox(&g.settings.Fullscreen, "Fullscreen")
+				fullScreenCheckbox.On(func() {
+					log.Println("Fullscreen=", g.settings.Fullscreen)
 					ebiten.SetFullscreen(g.settings.Fullscreen)
-				}
+				})
 			})
 			ctx.Header("OBS", true, func() {
 				ctx.Text("WS address")
@@ -128,7 +130,8 @@ func (g *Monitor) Update() error {
 					if selectedSourceName == sourceName {
 						isSelected = true
 					}
-					if ctx.Checkbox(&isSelected, source.GetName()) {
+					sourceCheckbox := ctx.Checkbox(&isSelected, source.GetName())
+					sourceCheckbox.On(func() {
 						g.ndiSelectedSource = source
 						g.videoBufferChannel, _ = ndi.RecvSource(*g.ndiSelectedSource)
 						go func() {
@@ -138,11 +141,7 @@ func (g *Monitor) Update() error {
 								Unmanaged: true,
 							})
 						}()
-					} else {
-						if isSelected {
-							g.ndiSelectedSource = nil
-						}
-					}
+					})
 				}
 			})
 			ctx.Header("Scopes", true, func() {
@@ -154,11 +153,12 @@ func (g *Monitor) Update() error {
 				ctx.Slider(&g.settings.WaveformDownsample, 1, 64, 3)
 			})
 			ctx.Header("Actions", true, func() {
-				if ctx.Button("Quitter") {
+				quitButton := ctx.Button("Quitter")
+				quitButton.On(func() {
 					g.ndiCancel()
 					g.obsCancel()
 					log.Fatal(ebiten.Termination)
-				}
+				})
 			})
 		})
 		return nil

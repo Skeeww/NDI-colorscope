@@ -4,11 +4,11 @@ go 1.24.1
 
 require (
 	github.com/andreykaipov/goobs v1.5.6
-	github.com/ebitengine/debugui v0.0.0-20250329143027-4acbbd7b2bc8
+	github.com/ebitengine/debugui v0.1.0
 	github.com/ebitengine/purego v0.8.2
 	github.com/hajimehoshi/ebiten/v2 v2.8.7
 	github.com/prometheus-community/pro-bing v0.6.1
-	golang.org/x/sys v0.31.0
+	golang.org/x/sys v0.32.0
 )
 
 require (
@@ -28,6 +28,6 @@ require (
 	github.com/rivo/uniseg v0.4.7 // indirect
 	golang.org/x/image v0.25.0 // indirect
 	golang.org/x/net v0.38.0 // indirect
-	golang.org/x/sync v0.12.0 // indirect
-	golang.org/x/text v0.23.0 // indirect
+	golang.org/x/sync v0.13.0 // indirect
+	golang.org/x/text v0.24.0 // indirect
 )
