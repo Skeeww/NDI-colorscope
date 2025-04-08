@@ -9,7 +9,7 @@ import (
 
 func (g *Monitor) CreateObsClient() {
 	defer func() {
-		*g.obsClientP = nil
+		*g.obsClient = nil
 		g.obsService.Monitor()
 		time.Sleep(5 * time.Second)
 		go g.CreateObsClient()
@@ -20,7 +20,7 @@ func (g *Monitor) CreateObsClient() {
 		log.Println("WARN:", err)
 		return
 	}
-	*g.obsClientP = client
+	*g.obsClient = client
 	defer func() {
 		if err := client.Disconnect(); err != nil {
 			log.Println("WARN:", err)
