@@ -1,0 +1,11 @@
+//kage:unit pixels
+
+package utils
+
+func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
+    r := color.x + 1.28033 * color.z
+    g := color.x - 0.21482 * color.y - 0.38059 * color.z
+    b := color.x + 2.12798 * color.y
+
+	return vec4(r, g, b, 255)
+}
